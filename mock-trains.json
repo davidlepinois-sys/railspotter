@@ -1,0 +1,32 @@
+{
+  "trains": [
+    {
+      "id": "mock-tgv-2314",
+      "name": "TGV INOUI 2314",
+      "type": "TGV",
+      "operator": "Mock Europe",
+      "locoModel": "TGV Duplex",
+      "wikiQuery": "TGV Duplex",
+      "lat": 48.9554,
+      "lng": 4.3489,
+      "speedKmh": 290,
+      "delayMin": 0,
+      "nextStop": "Paris-Est",
+      "source": "interpolated"
+    },
+    {
+      "id": "mock-ice-9554",
+      "name": "ICE 9554",
+      "type": "TGV",
+      "operator": "Mock Europe",
+      "locoModel": "ICE 3",
+      "wikiQuery": "ICE 3",
+      "lat": 48.5849,
+      "lng": 7.7345,
+      "speedKmh": 250,
+      "delayMin": 4,
+      "nextStop": "Francfort",
+      "source": "interpolated"
+    }
+  ]
+}
