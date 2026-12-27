@@ -281,6 +281,7 @@
           <div class="p-2.5 rounded-lg border theme-card space-y-1 text-[11px]">
             <div class="flex justify-between"><span class="theme-muted">Prochain arrêt :</span><strong id="detailNextStop">--</strong></div>
             <div class="flex justify-between"><span class="theme-muted">Passage estimé :</span><span id="detailEta" class="font-mono text-amber-400">--:--</span></div>
+            <div class="flex justify-between"><span class="theme-muted">Passage devant moi :</span><span id="detailPassageEta" class="font-mono text-sky-400">--</span></div>
             <div class="flex justify-between"><span class="theme-muted">GPS :</span><span id="detailCoords" class="font-mono">--</span></div>
           </div>
 
@@ -395,6 +396,10 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module">
+    import { requestUserLocation, computePassageEta } from './railspotter-eta.js';
+    window.RailSpotterEta = { requestUserLocation, computePassageEta };
+  </script>
   <script>
     (function () {
       'use strict';
@@ -486,6 +491,8 @@
         pendingSpotLatLng: null,
         boardStation: null,
         wikiCache: {},
+        prevDistances: {},
+        gpsAccuracyM: null,
         selectedTrainId: null,
         trains: DEMO_TRAINS.map(t => ({ ...t, lat: t.route[0][0], lng: t.route[0][1], nextStop: t.route[1][2] }))
       };
@@ -561,6 +568,41 @@
       const stationLayer = L.layerGroup().addTo(map);
       const spotLayer = L.layerGroup().addTo(map);
       let trainRadiusCircle = null;
+      let userPosMarker = null;
+
+      function updateUserPosMarker() {
+        const [lat, lng] = state.userPos;
+        if (!userPosMarker) {
+          userPosMarker = L.circleMarker([lat, lng], {
+            radius: 7,
+            color: '#ffffff',
+            weight: 2,
+            fillColor: '#38bdf8',
+            fillOpacity: 0.95
+          }).addTo(map).bindTooltip('Ma position');
+        } else {
+          userPosMarker.setLatLng([lat, lng]);
+        }
+      }
+
+      function computeTrainPassage(t) {
+        const etaApi = window.RailSpotterEta;
+        const pos = { lat: state.userPos[0], lng: state.userPos[1] };
+        const segFrom = t.segmentFrom || (Array.isArray(t.route) && t.route[0] ? { lat: t.route[0][0], lng: t.route[0][1] } : null);
+        const segTo = t.segmentTo || (Array.isArray(t.route) && t.route[t.route.length - 1] ? { lat: t.route[t.route.length - 1][0], lng: t.route[t.route.length - 1][1] } : null);
+        if (etaApi?.computePassageEta) {
+          return etaApi.computePassageEta(
+            { ...t, segmentFrom: segFrom, segmentTo: segTo },
+            pos,
+            state.prevDistances
+          );
+        }
+        const directDistKm = haversineKm(pos.lat, pos.lng, t.lat, t.lng);
+        const speed = Math.max(Number(t.speedKmh) || 120, 30);
+        const etaMin = Math.max(0, Math.round((directDistKm / speed) * 60));
+        const etaClock = new Date(Date.now() + etaMin * 60000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        return { directDistKm: Number(directDistKm.toFixed(1)), trackDistKm: Number(directDistKm.toFixed(1)), etaMin, etaClock, trend: 'stable' };
+      }
 
       function applyMapFilter() {
         const el = currentBase.getContainer && currentBase.getContainer();
@@ -676,13 +718,22 @@
 
         document.getElementById('trainCountLabel').textContent = `${items.length} train(s)`;
         document.getElementById('fabCount').textContent = `${items.length} trains`;
-        document.getElementById('trainList').innerHTML = items.map(t => {
+        document.getElementById('trainList').innerHTML = items.length ? items.map(t => {
           const cfg = TRAIN_TYPES[t.type] || TRAIN_TYPES.IC;
-          return `<button type="button" onclick="window.__rsSelect('${t.id}')" class="w-full text-left p-2.5 rounded-xl border theme-card flex justify-between items-center text-xs">
-            <span><i class="fa-solid ${cfg.icon} mr-2" style="color:${cfg.color}"></i><strong>${t.name}</strong></span>
-            <span class="font-mono text-sky-400">${t.dist.toFixed(1)} km</span>
+          const p = computeTrainPassage(t);
+          const arrow = p.trend === 'approaching' ? '↗' : (p.trend === 'leaving' ? '↘' : '•');
+          const etaTxt = p.etaMin === 0 ? 'Imminent' : `~${p.etaMin} min (${p.etaClock}) ${arrow}`;
+          return `<button type="button" onclick="window.__rsSelect('${t.id}')" class="w-full text-left p-2.5 rounded-xl border theme-card text-xs space-y-1 hover:border-sky-500/50 transition">
+            <div class="flex justify-between items-center">
+              <span><i class="fa-solid ${cfg.icon} mr-2" style="color:${cfg.color}"></i><strong>${t.name}</strong></span>
+              <span class="font-mono text-sky-400">${t.dist.toFixed(1)} km</span>
+            </div>
+            <div class="flex justify-between items-center text-[10px] theme-muted">
+              <span class="truncate">${t.nextStop || 'En ligne'}</span>
+              <span class="font-mono text-amber-300 shrink-0 ml-2">${etaTxt}</span>
+            </div>
           </button>`;
-        }).join('');
+        }).join('') : '<div class="text-xs theme-muted p-3 text-center">Aucun train visible pour ce filtre.</div>';
 
         trainLayer.clearLayers();
         items.forEach(t => {
@@ -763,18 +814,43 @@
         renderStations();
       }
 
-      async function fetchWiki(query) {
+      function defaultWikiFallback(type) {
+        if (type === 'TGV') return 'TGV';
+        if (type === 'TER') return 'SNCF';
+        if (type === 'IC') return 'Train Corail';
+        if (type === 'INT') return 'Transport ferroviaire en France';
+        if (type === 'FRET') return 'Fret SNCF';
+        return 'Transport ferroviaire en France';
+      }
+
+      async function fetchWikiSummaryOnce(query) {
+        if (!query) return null;
         if (state.wikiCache[query]) return state.wikiCache[query];
         try {
           const res = await fetch(`https://fr.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`);
-          if (!res.ok) throw new Error('wiki');
+          if (!res.ok) return null;
           const d = await res.json();
-          const info = { extract: d.extract || 'Fiche indisponible.', thumb: d.thumbnail?.source || '' };
+          const info = { extract: d.extract || '', thumb: d.thumbnail?.source || d.originalimage?.source || '' };
           state.wikiCache[query] = info;
           return info;
         } catch {
-          return { extract: 'Résumé Wikipédia indisponible hors ligne.', thumb: '' };
+          return null;
         }
+      }
+
+      async function fetchWiki(query, fallbackQuery, type) {
+        const primary = await fetchWikiSummaryOnce(query);
+        if (primary && (primary.thumb || primary.extract)) {
+          if (primary.thumb) return primary;
+        }
+        const fb = await fetchWikiSummaryOnce(fallbackQuery || defaultWikiFallback(type));
+        if (fb && (fb.thumb || fb.extract)) {
+          return {
+            extract: primary?.extract || fb.extract || 'Fiche indisponible.',
+            thumb: fb.thumb || primary?.thumb || ''
+          };
+        }
+        return { extract: primary?.extract || 'Résumé Wikipédia indisponible hors ligne.', thumb: '' };
       }
 
       function setSidebar(open) {
@@ -808,6 +884,10 @@
         delayEl.className = `font-bold ${t.delayMin > 0 ? 'text-amber-400' : 'text-emerald-400'}`;
         document.getElementById('detailNextStop').textContent = t.nextStop;
         document.getElementById('detailEta').textContent = eta;
+        const passage = computeTrainPassage(t);
+        const arrow = passage.trend === 'approaching' ? '↗' : (passage.trend === 'leaving' ? '↘' : '•');
+        document.getElementById('detailPassageEta').textContent =
+          passage.etaMin === 0 ? `Imminent (${passage.trackDistKm} km)` : `~${passage.etaMin} min · ${passage.etaClock} ${arrow}`;
         document.getElementById('detailCoords').textContent = `${t.lat.toFixed(4)}, ${t.lng.toFixed(4)}`;
         document.getElementById('openGmapsBtn').href = `https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lng}`;
 
@@ -844,7 +924,7 @@
 
         map.setView([t.lat, t.lng], 9);
 
-        const info = await fetchWiki(t.wikiQuery || t.locoModel);
+        const info = await fetchWiki(t.wikiQuery || t.locoModel, t.wikiFallbackQuery, t.type);
         if (state.selectedTrainId !== id) return;
         document.getElementById('detailWikiExtract').textContent = info.extract;
         if (info.thumb) {
@@ -875,7 +955,8 @@
 
       document.getElementById('radiusSelect').addEventListener('change', (e) => {
         state.trainRadiusKm = Number(e.target.value);
-        updateTrainCircle(); renderTrains();
+        updateUserPosMarker();
+      updateTrainCircle(); renderTrains();
         if (state.trainRadiusKm >= 900) map.setView([46.8, 2.5], 6);
       });
       document.getElementById('stationRadiusSelect').addEventListener('change', (e) => {
@@ -896,11 +977,23 @@
         renderTrains();
       }));
 
-      document.getElementById('locateBtn').addEventListener('click', () => navigator.geolocation?.getCurrentPosition((p) => {
-        state.userPos = [p.coords.latitude, p.coords.longitude];
-        updateTrainCircle(); renderTrains(); renderStations();
-        map.setView(state.userPos, 9);
-      }));
+      document.getElementById('locateBtn').addEventListener('click', () => {
+        const etaApi = window.RailSpotterEta;
+        const applyPos = (pos) => {
+          state.userPos = [pos.lat, pos.lng];
+          state.gpsAccuracyM = pos.accuracyM ?? null;
+          updateUserPosMarker();
+          updateTrainCircle();
+          renderTrains();
+          renderStations();
+          map.setView(state.userPos, 9);
+        };
+        if (etaApi?.requestUserLocation) {
+          etaApi.requestUserLocation(applyPos, (fb) => applyPos(fb), { lat: state.userPos[0], lng: state.userPos[1] });
+        } else {
+          navigator.geolocation?.getCurrentPosition((p) => applyPos({ lat: p.coords.latitude, lng: p.coords.longitude, accuracyM: p.coords.accuracy }));
+        }
+      });
 
       document.getElementById('basemapSelect').addEventListener('change', (e) => {
         state.basemap = e.target.value;
@@ -1018,6 +1111,9 @@
               operator: item.operator || 'Flux Live',
               locoModel: item.locoModel || 'Matériel inconnu',
               wikiQuery: item.wikiQuery || item.locoModel || 'Train',
+              wikiFallbackQuery: item.wikiFallbackQuery || '',
+              segmentFrom: item.segmentFrom || null,
+              segmentTo: item.segmentTo || null,
               speedKmh: Number(item.speedKmh) || 0,
               delayMin: Number(item.delayMin) || 0,
               lat,
