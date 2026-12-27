@@ -182,8 +182,8 @@
         <span id="fabCount">Trains</span>
       </button>
 
-      <!-- Fiche train complète (photo Wikipédia + infos techniques) -->
-      <section id="trainDetailCard" class="hidden fixed md:absolute bottom-2 left-2 right-2 md:left-auto md:right-3 md:w-[380px] max-h-[70dvh] theme-panel border rounded-2xl shadow-2xl z-[450] flex flex-col overflow-hidden">
+      <!-- Fiche train complète (z-[950] pour passer au-dessus de Leaflet & PWA sur mobile) -->
+      <section id="trainDetailCard" class="hidden fixed md:absolute bottom-3 left-2 right-2 md:left-auto md:right-3 md:w-[380px] max-h-[68dvh] theme-panel border rounded-2xl shadow-2xl z-[950] flex flex-col overflow-hidden">
         <div class="px-3.5 py-2.5 border-b flex items-start justify-between gap-2 shrink-0" style="border-color: var(--border-color);">
           <div>
             <div class="flex items-center gap-2">
@@ -327,16 +327,6 @@
         opacity: 0.85
       }).addTo(map);
 
-      let railErrorShown = false;
-      openRailway.on('tileerror', () => {
-        const btn = document.getElementById('toggleRailBtn');
-        btn.classList.add('border-amber-500/60');
-        if (!railErrorShown) {
-          railErrorShown = true;
-          btn.title = 'OpenRailwayMap : certaines tuiles ont échoué sur ce réseau';
-        }
-      });
-
       const trainLayer = L.layerGroup().addTo(map);
       const spotLayer = L.layerGroup().addTo(map);
       let radiusCircle = null;
@@ -363,8 +353,11 @@
           el.innerHTML = '<div class="text-xs theme-muted p-3 text-center">Aucun spot enregistré.</div>';
           return;
         }
-        el.innerHTML = state.spots.map(s => `<button onclick="window.__rsGo(${s.lat},${s.lng})" class="w-full text-left p-2.5 rounded-xl border theme-card text-xs"><strong>${s.name}</strong><div class="text-[10px] theme-muted">${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</div></button>`).join('');
-        state.spots.forEach(s => L.circleMarker([s.lat, s.lng], { radius: 6, color: '#f59e0b', fillOpacity: 0.9 }).addTo(spotLayer).bindPopup(s.name));
+        el.innerHTML = state.spots.map(s => `<button type="button" onclick="window.__rsGo(${s.lat},${s.lng})" class="w-full text-left p-2.5 rounded-xl border theme-card text-xs"><strong>${s.name}</strong><div class="text-[10px] theme-muted">${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</div></button>`).join('');
+        state.spots.forEach(s => {
+          const sm = L.circleMarker([s.lat, s.lng], { radius: 6, color: '#f59e0b', fillOpacity: 0.9 }).addTo(spotLayer).bindPopup(s.name);
+          sm.on('click', (ev) => { L.DomEvent.stopPropagation(ev); sm.openPopup(); });
+        });
       }
 
       function render() {
@@ -381,7 +374,7 @@
         document.getElementById('fabCount').textContent = `${items.length} trains`;
         document.getElementById('trainList').innerHTML = items.map(t => {
           const cfg = TRAIN_TYPES[t.type];
-          return `<button onclick="window.__rsSelect('${t.id}')" class="w-full text-left p-2.5 rounded-xl border theme-card flex justify-between items-center text-xs">
+          return `<button type="button" onclick="window.__rsSelect('${t.id}')" class="w-full text-left p-2.5 rounded-xl border theme-card flex justify-between items-center text-xs">
             <span><i class="fa-solid ${cfg.icon} mr-2" style="color:${cfg.color}"></i><strong>${t.name}</strong></span>
             <span class="font-mono text-sky-400">${t.dist.toFixed(1)} km</span>
           </button>`;
@@ -390,9 +383,18 @@
         trainLayer.clearLayers();
         items.forEach(t => {
           const cfg = TRAIN_TYPES[t.type];
-          L.marker([t.lat, t.lng], {
-            icon: L.divIcon({ className: '', html: `<div class="train-badge" style="background:${cfg.color}"><i class="fa-solid ${cfg.icon}"></i></div>`, iconSize: [32, 32], iconAnchor: [16, 16] })
-          }).addTo(trainLayer).on('click', () => window.__rsSelect(t.id));
+          const marker = L.marker([t.lat, t.lng], {
+            icon: L.divIcon({
+              className: '',
+              html: `<div class="train-badge" style="background:${cfg.color}"><i class="fa-solid ${cfg.icon}"></i></div>`,
+              iconSize: [32, 32],
+              iconAnchor: [16, 16]
+            })
+          }).addTo(trainLayer);
+          marker.on('click', (ev) => {
+            L.DomEvent.stopPropagation(ev);
+            window.__rsSelect(t.id);
+          });
         });
       }
 
@@ -429,7 +431,8 @@
         const eta = new Date(Date.now() + Math.max(2, Math.round(dist / 2.2) + t.delayMin) * 60000)
           .toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
-        document.getElementById('trainDetailCard').classList.remove('hidden');
+        const card = document.getElementById('trainDetailCard');
+        card.classList.remove('hidden');
         document.getElementById('detailTypeBadge').textContent = cfg.label;
         document.getElementById('detailTypeBadge').style.backgroundColor = cfg.color;
         document.getElementById('detailTitle').textContent = t.name;
