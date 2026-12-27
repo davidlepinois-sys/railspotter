@@ -122,7 +122,7 @@
   </header>
 
   <div class="relative flex flex-1 min-h-0 overflow-hidden">
-    <!-- Sidebar : Radar / Gares / Mes Spots -->
+    <!-- Sidebar : Radar / Gares / Spots -->
     <aside id="sidebar" class="theme-panel border-r w-full sm:w-80 lg:w-96 flex flex-col shrink-0 z-20 absolute md:relative inset-y-0 left-0 -translate-x-full md:translate-x-0 transition-transform duration-200 shadow-2xl md:shadow-none">
       <div class="grid grid-cols-3 border-b text-xs font-semibold shrink-0" style="border-color: var(--border-color);">
         <button id="tabRadarBtn" type="button" class="py-2.5 border-b-2 border-sky-500 text-sky-400 flex items-center justify-center gap-1">
@@ -167,7 +167,7 @@
         <div id="trainList" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
       </div>
 
-      <!-- Onglet GARES (avec filtre kilométrique dédié) -->
+      <!-- Onglet GARES (filtre kilométrique + ouverture du tableau de passages) -->
       <div id="panelStations" class="hidden flex-1 flex flex-col min-h-0">
         <div class="p-2.5 border-b space-y-2 shrink-0" style="border-color: var(--border-color);">
           <div class="flex gap-2">
@@ -297,6 +297,48 @@
     </main>
   </div>
 
+  <!-- Modale Tableau de Gare (style trainspotter.ragaz.net) -->
+  <div id="stationBoardModal" class="hidden fixed inset-0 z-[1150] bg-black/70 flex items-center justify-center p-2 sm:p-4">
+    <div class="theme-panel border rounded-2xl w-full max-w-4xl max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 bg-blue-700 text-white flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 id="boardStationTitle" class="font-bold text-base leading-tight">Gare</h3>
+          <p class="text-[11px] text-blue-100">Tableau des arrivées et départs (données simulées — prêt pour API SNCF)</p>
+        </div>
+        <button id="closeBoardBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/15"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="p-3 border-b flex flex-wrap items-center gap-2 text-xs shrink-0" style="border-color: var(--border-color);">
+        <label class="font-semibold">Type/Line :</label>
+        <select id="boardTypeFilter" class="px-2.5 py-1.5 rounded-lg border theme-card outline-none cursor-pointer">
+          <option value="ALL">Tous</option>
+          <option value="TGV">TGV</option>
+          <option value="TER">TER</option>
+          <option value="IC">Intercités</option>
+          <option value="FRET">Fret</option>
+        </select>
+        <span id="boardCountLabel" class="ml-auto theme-muted font-mono text-[11px]">0 train(s)</span>
+      </div>
+
+      <div class="overflow-auto flex-1">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="sticky top-0 bg-blue-800 text-white text-[11px] uppercase">
+            <tr>
+              <th class="px-3 py-2">V-No</th>
+              <th class="px-3 py-2">Type</th>
+              <th class="px-3 py-2">Destination finale</th>
+              <th class="px-3 py-2">Underway</th>
+              <th class="px-2 py-2 text-center">S</th>
+              <th class="px-3 py-2 text-right">Arr</th>
+              <th class="px-3 py-2 text-right">Dep</th>
+            </tr>
+          </thead>
+          <tbody id="boardTableBody" class="divide-y" style="border-color: var(--border-color);"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- Modale Ajout Spot -->
   <div id="addSpotModal" class="hidden fixed inset-0 z-[1100] bg-black/60 flex items-center justify-center p-4">
     <div class="theme-panel border rounded-2xl w-full max-w-sm p-5 space-y-3 text-xs">
@@ -311,7 +353,7 @@
     </div>
   </div>
 
-  <!-- Modale Référentiel & API (réservée pour plus tard) -->
+  <!-- Modale Référentiel & API (différée) -->
   <div id="settingsModal" class="hidden fixed inset-0 z-[1100] bg-black/60 flex items-center justify-center p-4">
     <div class="theme-panel border rounded-2xl w-full max-w-md p-5 space-y-3 text-xs">
       <div class="flex justify-between items-center">
@@ -383,6 +425,7 @@
         spots: JSON.parse(localStorage.getItem('railspotter_spots') || '[]'),
         pickSpotMode: false,
         pendingSpotLatLng: null,
+        boardStation: null,
         wikiCache: {},
         selectedTrainId: null,
         trains: DEMO_TRAINS.map(t => ({ ...t, lat: t.route[0][0], lng: t.route[0][1], nextStop: t.route[1][2] }))
@@ -427,6 +470,66 @@
         }
       }
 
+      function openStationBoard(station) {
+        state.boardStation = station;
+        document.getElementById('boardStationTitle').textContent = station.libelle;
+        document.getElementById('stationBoardModal').classList.remove('hidden');
+        renderStationBoard();
+      }
+
+      function renderStationBoard() {
+        const station = state.boardStation;
+        if (!station) return;
+        const typeFilter = document.getElementById('boardTypeFilter').value;
+
+        const rows = state.trains
+          .filter(t => typeFilter === 'ALL' || t.type === typeFilter)
+          .filter(t => t.route.some(st => st[2] === station.libelle) || t.nextStop === station.libelle)
+          .map(t => {
+            const origin = t.route[0][2];
+            const dest = t.route[t.route.length - 1][2];
+            const isArr = dest === station.libelle;
+            const isDep = origin === station.libelle;
+            const sens = isArr ? '←' : (isDep ? '→' : '⇄');
+            const now = new Date();
+            const arrTime = new Date(now.getTime() + Math.round(t.progress * 40) * 60000);
+            const depTime = new Date(arrTime.getTime() + 6 * 60000);
+            const fmt = d => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+            const active = t.progress > 0.15 && t.progress < 0.85;
+            return {
+              id: t.id,
+              vno: t.name.split(' ').pop(),
+              type: t.locoModel,
+              dest,
+              underway: `${fmt(new Date(arrTime.getTime() - 35 * 60000))}-${fmt(depTime)}`,
+              sens,
+              arr: isDep ? '' : fmt(arrTime),
+              dep: isArr ? '' : fmt(depTime),
+              active
+            };
+          });
+
+        document.getElementById('boardCountLabel').textContent = `${rows.length} train(s)`;
+        document.getElementById('boardTableBody').innerHTML = rows.length
+          ? rows.map(r => `
+            <tr class="hover:bg-sky-500/10 cursor-pointer" onclick="document.getElementById('stationBoardModal').classList.add('hidden'); window.__rsSelect('${r.id}');">
+              <td class="px-3 py-2 font-bold font-mono">${r.vno}</td>
+              <td class="px-3 py-2">${r.type}</td>
+              <td class="px-3 py-2 font-medium">${r.dest}</td>
+              <td class="px-3 py-2 font-mono ${r.active ? 'bg-emerald-500/25 text-emerald-300' : ''}">${r.underway}</td>
+              <td class="px-2 py-2 text-center font-bold bg-rose-500/20 text-rose-300">${r.sens}</td>
+              <td class="px-3 py-2 text-right font-mono">${r.arr}</td>
+              <td class="px-3 py-2 text-right font-mono">${r.dep}</td>
+            </tr>
+          `).join('')
+          : `<tr><td colspan="7" class="px-4 py-6 text-center theme-muted">Aucun train simulé pour cette gare.</td></tr>`;
+      }
+
+      window.__rsOpenBoard = (uic) => {
+        const st = state.stations.find(x => x.code_uic === uic);
+        if (st) openStationBoard(st);
+      };
+
       function renderStations() {
         const isAll = state.stationRadiusKm >= 900;
         const q = state.stationQuery.trim().toLowerCase();
@@ -439,7 +542,7 @@
 
         document.getElementById('stationCountLabel').textContent = `${items.length} gare(s)`;
         document.getElementById('stationList').innerHTML = items.slice(0, 120).map(s => `
-          <button type="button" onclick="window.__rsGo(${s.lat},${s.lon})" class="w-full text-left p-2 rounded-xl border theme-card text-xs flex justify-between items-center">
+          <button type="button" onclick="window.__rsOpenBoard('${s.code_uic}')" class="w-full text-left p-2 rounded-xl border theme-card text-xs flex justify-between items-center hover:border-sky-500/50 transition">
             <div class="truncate"><strong>${s.libelle}</strong><div class="text-[10px] theme-muted">${s.commune} · UIC ${s.code_uic}</div></div>
             <span class="font-mono text-emerald-400 shrink-0 ml-2">${s.dist.toFixed(0)} km</span>
           </button>
@@ -449,7 +552,7 @@
         items.slice(0, 300).forEach(s => {
           const m = L.circleMarker([s.lat, s.lon], { radius: 5, color: s.voyageurs ? '#10b981' : '#f59e0b', fillOpacity: 0.85, weight: 1.5 })
             .addTo(stationLayer)
-            .bindPopup(`<strong>${s.libelle}</strong><br>${s.commune} · ${s.dist.toFixed(1)} km`);
+            .bindPopup(`<strong>${s.libelle}</strong><br>${s.commune} · ${s.dist.toFixed(1)} km<br><button type="button" onclick="window.__rsOpenBoard('${s.code_uic}')" class="mt-1.5 px-2 py-1 rounded bg-blue-600 text-white text-[11px] font-semibold">Voir tableau horaire</button>`);
           m.on('click', (ev) => { L.DomEvent.stopPropagation(ev); m.openPopup(); });
         });
       }
@@ -682,6 +785,9 @@
         applyMapFilter();
       });
 
+      document.getElementById('closeBoardBtn').addEventListener('click', () => document.getElementById('stationBoardModal').classList.add('hidden'));
+      document.getElementById('boardTypeFilter').addEventListener('change', renderStationBoard);
+
       document.getElementById('closeDetailBtn').addEventListener('click', () => { state.selectedTrainId = null; document.getElementById('trainDetailCard').classList.add('hidden'); });
       document.getElementById('saveSpotFromTrainBtn').addEventListener('click', () => {
         const t = state.trains.find(x => x.id === state.selectedTrainId);
@@ -743,6 +849,9 @@
           t.nextStop = t.route[idx + 1][2];
         });
         renderTrains();
+        if (!document.getElementById('stationBoardModal').classList.contains('hidden')) {
+          renderStationBoard();
+        }
       }, 1500);
 
       currentBase.once('load', applyMapFilter);
