@@ -103,7 +103,7 @@
       </select>
       <button id="toggleRailBtn" class="px-2 py-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 text-[11px] font-medium flex items-center gap-1" title="OpenRailwayMap">
         <i class="fa-solid fa-route text-amber-400"></i>
-        <span class="hidden sm:inline">Voies</span>
+        <span class="hidden sm:inline">OpenRailwayMap</span>
       </button>
       <button id="locateBtn" class="px-2 py-1.5 rounded-lg border theme-card text-[11px] font-medium" title="GPS">
         <i class="fa-solid fa-location-crosshairs text-sky-400"></i>
@@ -120,7 +120,6 @@
   </header>
 
   <div class="relative flex flex-1 min-h-0 overflow-hidden">
-    <!-- Fermée par défaut sur mobile (-translate-x-full) pour laisser la carte visible -->
     <aside id="sidebar" class="theme-panel border-r w-full sm:w-80 lg:w-96 flex flex-col shrink-0 z-20 absolute md:relative inset-y-0 left-0 -translate-x-full md:translate-x-0 transition-transform duration-200 shadow-2xl md:shadow-none">
       <div class="grid grid-cols-2 border-b text-xs font-semibold shrink-0" style="border-color: var(--border-color);">
         <button id="tabRadarBtn" class="py-2.5 border-b-2 border-sky-500 text-sky-400 flex items-center justify-center gap-1.5">
@@ -175,44 +174,72 @@
       </footer>
     </aside>
 
-    <!-- Carte plein écran -->
     <main class="flex-1 relative h-full w-full min-w-0">
       <div id="map"></div>
 
-      <!-- Bouton flottant rapide pour ouvrir la liste radar sur mobile -->
       <button id="fabRadarBtn" class="md:hidden fixed bottom-4 left-4 z-[440] px-3.5 py-2.5 rounded-full theme-panel border shadow-xl text-xs font-bold flex items-center gap-2">
         <i class="fa-solid fa-list text-sky-400"></i>
         <span id="fabCount">Trains</span>
       </button>
 
-      <!-- Fiche compacte du train sélectionné -->
-      <section id="trainDetailCard" class="hidden fixed md:absolute bottom-3 left-3 right-3 md:left-auto md:right-3 md:w-[360px] theme-panel border rounded-2xl shadow-2xl z-[450] overflow-hidden">
-        <div class="px-3.5 py-2.5 border-b flex items-start justify-between gap-2" style="border-color: var(--border-color);">
+      <!-- Fiche train complète (photo Wikipédia + infos techniques) -->
+      <section id="trainDetailCard" class="hidden fixed md:absolute bottom-2 left-2 right-2 md:left-auto md:right-3 md:w-[380px] max-h-[70dvh] theme-panel border rounded-2xl shadow-2xl z-[450] flex flex-col overflow-hidden">
+        <div class="px-3.5 py-2.5 border-b flex items-start justify-between gap-2 shrink-0" style="border-color: var(--border-color);">
           <div>
-            <span id="detailTypeBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase text-white bg-pink-600">TGV</span>
-            <h2 id="detailTitle" class="font-bold text-sm leading-tight mt-1">TGV INOUI 2314</h2>
-            <p id="detailRoute" class="text-[11px] theme-muted">Strasbourg → Paris-Est</p>
+            <div class="flex items-center gap-2">
+              <span id="detailTypeBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase text-white bg-pink-600">TGV</span>
+              <h2 id="detailTitle" class="font-bold text-sm leading-tight">TGV INOUI 2314</h2>
+            </div>
+            <p id="detailRoute" class="text-[11px] theme-muted mt-0.5">Strasbourg → Paris-Est</p>
           </div>
-          <button id="closeDetailBtn" class="p-1.5 rounded-lg"><i class="fa-solid fa-xmark"></i></button>
+          <button id="closeDetailBtn" class="p-1.5 rounded-lg hover:bg-slate-500/20"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <div class="p-3 space-y-2 text-xs">
+        <div class="overflow-y-auto p-3 space-y-2.5 text-xs">
+          <div class="relative rounded-xl overflow-hidden border theme-card aspect-[16/9] flex items-center justify-center bg-slate-900">
+            <img id="detailLocoImg" src="" alt="Photo matériel roulant" class="w-full h-full object-cover hidden" />
+            <div id="detailLocoPlaceholder" class="flex flex-col items-center justify-center p-3 text-center theme-muted">
+              <i class="fa-solid fa-train text-2xl mb-1 opacity-60"></i>
+              <span id="detailLocoStatus" class="text-[11px]">Chargement photo Wikipédia...</span>
+            </div>
+            <div class="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between gap-2">
+              <span id="detailLocoModel" class="px-2 py-0.5 rounded-lg bg-black/75 text-white font-semibold text-[10px]">--</span>
+              <span id="detailOperator" class="px-2 py-0.5 rounded-lg bg-black/65 text-slate-200 text-[10px]">--</span>
+            </div>
+          </div>
+
           <div class="grid grid-cols-3 gap-1.5 text-center">
             <div class="p-2 rounded-lg border theme-card">
               <div class="text-[10px] theme-muted">Vitesse</div>
-              <div id="detailSpeed" class="font-bold">--</div>
+              <div id="detailSpeed" class="font-bold text-sky-400">--</div>
             </div>
             <div class="p-2 rounded-lg border theme-card">
               <div class="text-[10px] theme-muted">Distance</div>
               <div id="detailDistance" class="font-bold">--</div>
             </div>
             <div class="p-2 rounded-lg border theme-card">
-              <div class="text-[10px] theme-muted">Arrêt</div>
-              <div id="detailNextStop" class="font-bold truncate">--</div>
+              <div class="text-[10px] theme-muted">Retard</div>
+              <div id="detailDelay" class="font-bold text-emerald-400">--</div>
             </div>
           </div>
-          <a id="openGmapsBtn" href="#" target="_blank" rel="noopener noreferrer" class="block w-full py-2 px-3 rounded-xl theme-accent font-semibold text-center">
-            Ouvrir dans Google Maps
-          </a>
+
+          <div class="p-2.5 rounded-lg border theme-card space-y-1 text-[11px]">
+            <div class="flex justify-between"><span class="theme-muted">Prochain arrêt :</span><strong id="detailNextStop">--</strong></div>
+            <div class="flex justify-between"><span class="theme-muted">Passage estimé :</span><span id="detailEta" class="font-mono text-amber-400">--:--</span></div>
+            <div class="flex justify-between"><span class="theme-muted">GPS :</span><span id="detailCoords" class="font-mono">--</span></div>
+          </div>
+
+          <p id="detailWikiExtract" class="text-[11px] leading-relaxed theme-muted bg-slate-500/10 p-2.5 rounded-lg border" style="border-color: var(--border-color);">
+            Chargement du résumé technique...
+          </p>
+
+          <div class="flex gap-2">
+            <a id="openGmapsBtn" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-3 rounded-xl theme-accent font-semibold text-center">
+              Ouvrir dans Google Maps
+            </a>
+            <button id="saveSpotFromTrainBtn" class="py-2 px-3 rounded-xl border theme-card font-semibold" title="Sauvegarder en spot">
+              <i class="fa-solid fa-bookmark text-amber-400"></i>
+            </button>
+          </div>
         </div>
       </section>
     </main>
@@ -255,10 +282,10 @@
         FRET: { label: 'Fret', color: '#d97706', icon: 'fa-box-open' }
       };
       const DEMO_TRAINS = [
-        { id: 'TGV-2314', name: 'TGV INOUI 2314', type: 'TGV', speedKmh: 295, route: [STATIONS.strasbourg, STATIONS.champagneTGV, STATIONS.parisEst], progress: 0.44 },
-        { id: 'TER-839102', name: 'TER Grand Est 839102', type: 'TER', speedKmh: 135, route: [STATIONS.reims, STATIONS.chalons, STATIONS.nancy], progress: 0.25 },
-        { id: 'IC-1844', name: 'Intercités 1844', type: 'IC', speedKmh: 155, route: [STATIONS.troyes, STATIONS.parisEst], progress: 0.55 },
-        { id: 'FRET-42081', name: 'Fret SNCF 42081', type: 'FRET', speedKmh: 95, route: [STATIONS.metz, STATIONS.vitry, STATIONS.chateauThierry], progress: 0.6 }
+        { id: 'TGV-2314', name: 'TGV INOUI 2314', type: 'TGV', operator: 'SNCF Voyageurs', locoModel: 'TGV Duplex', wikiQuery: 'TGV Duplex', speedKmh: 295, delayMin: 0, route: [STATIONS.strasbourg, STATIONS.champagneTGV, STATIONS.parisEst], progress: 0.44 },
+        { id: 'TER-839102', name: 'TER Grand Est 839102', type: 'TER', operator: 'SNCF TER Fluo', locoModel: 'AGC B 82500', wikiQuery: 'B 82500', speedKmh: 135, delayMin: 3, route: [STATIONS.reims, STATIONS.chalons, STATIONS.nancy], progress: 0.25 },
+        { id: 'IC-1844', name: 'Intercités 1844', type: 'IC', operator: 'SNCF Intercités', locoModel: 'Coradia Liner', wikiQuery: 'Coradia Liner', speedKmh: 155, delayMin: 0, route: [STATIONS.troyes, STATIONS.parisEst], progress: 0.55 },
+        { id: 'FRET-42081', name: 'Fret SNCF 42081', type: 'FRET', operator: 'Hexafret', locoModel: 'BB 75000', wikiQuery: 'BB 75000', speedKmh: 95, delayMin: 7, route: [STATIONS.metz, STATIONS.vitry, STATIONS.chateauThierry], progress: 0.6 }
       ];
 
       const state = {
@@ -271,6 +298,8 @@
         theme: localStorage.getItem('railspotter_theme') || 'dark',
         sncfApiKey: localStorage.getItem('railspotter_sncf_key') || '',
         spots: JSON.parse(localStorage.getItem('railspotter_spots') || '[]'),
+        wikiCache: {},
+        selectedTrainId: null,
         trains: DEMO_TRAINS.map(t => ({ ...t, lat: t.route[0][0], lng: t.route[0][1], nextStop: t.route[1][2] }))
       };
 
@@ -282,6 +311,8 @@
 
       const map = L.map('map', { center: [48.85, 4.75], zoom: 7, zoomControl: false });
       L.control.zoom({ position: 'topright' }).addTo(map);
+      map.createPane('railPane');
+      map.getPane('railPane').style.zIndex = 350;
 
       const basemaps = {
         street: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
@@ -289,7 +320,23 @@
         satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 })
       };
       let currentBase = basemaps.street.addTo(map);
-      const openRailway = L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', { maxZoom: 19, opacity: 0.75 }).addTo(map);
+
+      const openRailway = L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', {
+        pane: 'railPane',
+        maxZoom: 19,
+        opacity: 0.85
+      }).addTo(map);
+
+      let railErrorShown = false;
+      openRailway.on('tileerror', () => {
+        const btn = document.getElementById('toggleRailBtn');
+        btn.classList.add('border-amber-500/60');
+        if (!railErrorShown) {
+          railErrorShown = true;
+          btn.title = 'OpenRailwayMap : certaines tuiles ont échoué sur ce réseau';
+        }
+      });
+
       const trainLayer = L.layerGroup().addTo(map);
       const spotLayer = L.layerGroup().addTo(map);
       let radiusCircle = null;
@@ -299,6 +346,7 @@
         if (!el) return;
         const theme = document.body.getAttribute('data-theme');
         el.classList.toggle('night-map-tiles', theme === 'dark' && state.basemap !== 'satellite');
+        if (state.railVisible) openRailway.bringToFront();
       }
 
       function updateOverlay() {
@@ -348,6 +396,20 @@
         });
       }
 
+      async function fetchWiki(query) {
+        if (state.wikiCache[query]) return state.wikiCache[query];
+        try {
+          const res = await fetch(`https://fr.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`);
+          if (!res.ok) throw new Error('wiki');
+          const d = await res.json();
+          const info = { extract: d.extract || 'Fiche indisponible.', thumb: d.thumbnail?.source || '' };
+          state.wikiCache[query] = info;
+          return info;
+        } catch {
+          return { extract: 'Résumé Wikipédia indisponible sur ce réseau.', thumb: '' };
+        }
+      }
+
       function setSidebar(open) {
         const sb = document.getElementById('sidebar');
         sb.classList.toggle('-translate-x-full', !open);
@@ -356,97 +418,80 @@
       }
 
       window.__rsGo = (lat, lng) => { setSidebar(false); map.setView([lat, lng], 13); };
-      window.__rsSelect = (id) => {
+
+      window.__rsSelect = async (id) => {
         const t = state.trains.find(x => x.id === id);
         if (!t) return;
+        state.selectedTrainId = id;
         setSidebar(false);
         const cfg = TRAIN_TYPES[t.type];
+        const dist = haversineKm(state.userPos[0], state.userPos[1], t.lat, t.lng);
+        const eta = new Date(Date.now() + Math.max(2, Math.round(dist / 2.2) + t.delayMin) * 60000)
+          .toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
         document.getElementById('trainDetailCard').classList.remove('hidden');
         document.getElementById('detailTypeBadge').textContent = cfg.label;
         document.getElementById('detailTypeBadge').style.backgroundColor = cfg.color;
         document.getElementById('detailTitle').textContent = t.name;
         document.getElementById('detailRoute').textContent = `${t.route[0][2]} → ${t.route[t.route.length - 1][2]}`;
+        document.getElementById('detailLocoModel').textContent = t.locoModel;
+        document.getElementById('detailOperator').textContent = t.operator;
         document.getElementById('detailSpeed').textContent = `${t.speedKmh} km/h`;
-        document.getElementById('detailDistance').textContent = `${haversineKm(state.userPos[0], state.userPos[1], t.lat, t.lng).toFixed(1)} km`;
+        document.getElementById('detailDistance').textContent = `${dist.toFixed(1)} km`;
+        const delayEl = document.getElementById('detailDelay');
+        delayEl.textContent = t.delayMin > 0 ? `+${t.delayMin} min` : "À l'heure";
+        delayEl.className = `font-bold ${t.delayMin > 0 ? 'text-amber-400' : 'text-emerald-400'}`;
         document.getElementById('detailNextStop').textContent = t.nextStop;
+        document.getElementById('detailEta').textContent = eta;
+        document.getElementById('detailCoords').textContent = `${t.lat.toFixed(4)}, ${t.lng.toFixed(4)}`;
         document.getElementById('openGmapsBtn').href = `https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lng}`;
+
+        const img = document.getElementById('detailLocoImg');
+        const ph = document.getElementById('detailLocoPlaceholder');
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+        document.getElementById('detailLocoStatus').textContent = 'Chargement photo Wikipédia...';
+        document.getElementById('detailWikiExtract').textContent = 'Chargement du résumé technique...';
+
         map.setView([t.lat, t.lng], 10);
+
+        const info = await fetchWiki(t.wikiQuery || t.locoModel);
+        if (state.selectedTrainId !== id) return;
+        document.getElementById('detailWikiExtract').textContent = info.extract;
+        if (info.thumb) {
+          img.src = info.thumb;
+          img.onload = () => { img.classList.remove('hidden'); ph.classList.add('hidden'); };
+          img.onerror = () => { document.getElementById('detailLocoStatus').textContent = 'Photo indisponible'; };
+        } else {
+          document.getElementById('detailLocoStatus').textContent = 'Aucune illustration Wikipédia';
+        }
       };
 
-      document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
-        const closed = document.getElementById('sidebar').classList.contains('-translate-x-full');
-        setSidebar(closed);
-      });
-      document.getElementById('fabRadarBtn').addEventListener('click', () => setSidebar(true));
-      document.getElementById('mobileMapBtn').addEventListener('click', () => setSidebar(false));
-
-      document.getElementById('tabRadarBtn').addEventListener('click', () => {
-        document.getElementById('panelRadar').classList.remove('hidden');
-        document.getElementById('panelSpots').classList.add('hidden');
-      });
-      document.getElementById('tabSpotsBtn').addEventListener('click', () => {
-        document.getElementById('panelSpots').classList.remove('hidden');
-        document.getElementById('panelRadar').classList.add('hidden');
-      });
-
-      document.getElementById('addSpotHereBtn').addEventListener('click', () => {
-        const c = map.getCenter();
-        state.spots.unshift({ name: `Spot ${state.spots.length + 1}`, lat: c.lat, lng: c.lng });
+      document.getElementById('saveSpotFromTrainBtn').addEventListener('click', () => {
+        const t = state.trains.find(x => x.id === state.selectedTrainId);
+        if (!t) return;
+        state.spots.unshift({ name: `Repère ${t.name}`, lat: t.lat, lng: t.lng });
         localStorage.setItem('railspotter_spots', JSON.stringify(state.spots));
         renderSpots();
       });
 
-      document.getElementById('basemapSelect').addEventListener('change', (e) => {
-        state.basemap = e.target.value;
-        map.removeLayer(currentBase);
-        currentBase = (basemaps[state.basemap] || basemaps.street).addTo(map);
-        currentBase.once('load', applyMapFilter);
-        applyMapFilter();
-      });
-
-      document.getElementById('radiusSelect').addEventListener('change', (e) => {
-        state.radiusKm = Number(e.target.value);
-        updateOverlay();
-        render();
-        if (state.radiusKm >= 900) map.setView([48.7, 4.8], 7);
-      });
-
-      document.getElementById('locateBtn').addEventListener('click', () => {
-        navigator.geolocation?.getCurrentPosition((p) => {
-          state.userPos = [p.coords.latitude, p.coords.longitude];
-          updateOverlay();
-          render();
-          map.setView(state.userPos, 10);
-        });
-      });
-
+      document.getElementById('toggleSidebarBtn').addEventListener('click', () => setSidebar(document.getElementById('sidebar').classList.contains('-translate-x-full')));
+      document.getElementById('fabRadarBtn').addEventListener('click', () => setSidebar(true));
+      document.getElementById('mobileMapBtn').addEventListener('click', () => setSidebar(false));
+      document.getElementById('tabRadarBtn').addEventListener('click', () => { document.getElementById('panelRadar').classList.remove('hidden'); document.getElementById('panelSpots').classList.add('hidden'); });
+      document.getElementById('tabSpotsBtn').addEventListener('click', () => { document.getElementById('panelSpots').classList.remove('hidden'); document.getElementById('panelRadar').classList.add('hidden'); });
+      document.getElementById('addSpotHereBtn').addEventListener('click', () => { const c = map.getCenter(); state.spots.unshift({ name: `Spot ${state.spots.length + 1}`, lat: c.lat, lng: c.lng }); localStorage.setItem('railspotter_spots', JSON.stringify(state.spots)); renderSpots(); });
+      document.getElementById('basemapSelect').addEventListener('change', (e) => { state.basemap = e.target.value; map.removeLayer(currentBase); currentBase = (basemaps[state.basemap] || basemaps.street).addTo(map); currentBase.once('load', applyMapFilter); applyMapFilter(); });
+      document.getElementById('radiusSelect').addEventListener('change', (e) => { state.radiusKm = Number(e.target.value); updateOverlay(); render(); if (state.radiusKm >= 900) map.setView([48.7, 4.8], 7); });
+      document.getElementById('locateBtn').addEventListener('click', () => navigator.geolocation?.getCurrentPosition((p) => { state.userPos = [p.coords.latitude, p.coords.longitude]; updateOverlay(); render(); map.setView(state.userPos, 10); }));
       document.getElementById('searchInput').addEventListener('input', (e) => { state.searchQuery = e.target.value; render(); });
-      document.querySelectorAll('.filter-chip').forEach(btn => btn.addEventListener('click', () => {
-        state.activeTypeFilter = btn.dataset.type;
-        document.querySelectorAll('.filter-chip').forEach(b => b.className = 'filter-chip px-2.5 py-1 rounded-full text-[11px] font-semibold border theme-card');
-        btn.className = 'filter-chip px-2.5 py-1 rounded-full text-[11px] font-semibold border bg-sky-500 text-white border-sky-500';
-        render();
-      }));
-
-      document.getElementById('closeDetailBtn').addEventListener('click', () => document.getElementById('trainDetailCard').classList.add('hidden'));
-      document.getElementById('openSettingsBtn').addEventListener('click', () => {
-        document.getElementById('sncfApiKeyInput').value = state.sncfApiKey;
-        document.getElementById('settingsModal').classList.remove('hidden');
-      });
+      document.querySelectorAll('.filter-chip').forEach(btn => btn.addEventListener('click', () => { state.activeTypeFilter = btn.dataset.type; document.querySelectorAll('.filter-chip').forEach(b => b.className = 'filter-chip px-2.5 py-1 rounded-full text-[11px] font-semibold border theme-card'); btn.className = 'filter-chip px-2.5 py-1 rounded-full text-[11px] font-semibold border bg-sky-500 text-white border-sky-500'; render(); }));
+      document.getElementById('closeDetailBtn').addEventListener('click', () => { state.selectedTrainId = null; document.getElementById('trainDetailCard').classList.add('hidden'); });
+      document.getElementById('openSettingsBtn').addEventListener('click', () => { document.getElementById('sncfApiKeyInput').value = state.sncfApiKey; document.getElementById('settingsModal').classList.remove('hidden'); });
       document.getElementById('closeSettingsBtn').addEventListener('click', () => document.getElementById('settingsModal').classList.add('hidden'));
-      document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
-        state.sncfApiKey = document.getElementById('sncfApiKeyInput').value.trim();
-        localStorage.setItem('railspotter_sncf_key', state.sncfApiKey);
-        document.getElementById('settingsModal').classList.add('hidden');
-      });
-      document.getElementById('toggleRailBtn').addEventListener('click', () => {
-        state.railVisible = !state.railVisible;
-        if (state.railVisible) openRailway.addTo(map); else map.removeLayer(openRailway);
-      });
-      document.getElementById('themeSelect').addEventListener('change', (e) => {
-        document.body.setAttribute('data-theme', e.target.value);
-        applyMapFilter();
-      });
+      document.getElementById('saveApiKeyBtn').addEventListener('click', () => { state.sncfApiKey = document.getElementById('sncfApiKeyInput').value.trim(); localStorage.setItem('railspotter_sncf_key', state.sncfApiKey); document.getElementById('settingsModal').classList.add('hidden'); });
+      document.getElementById('toggleRailBtn').addEventListener('click', () => { state.railVisible = !state.railVisible; if (state.railVisible) { openRailway.addTo(map); openRailway.bringToFront(); } else map.removeLayer(openRailway); });
+      document.getElementById('themeSelect').addEventListener('change', (e) => { document.body.setAttribute('data-theme', e.target.value); applyMapFilter(); });
 
       setInterval(() => {
         document.getElementById('clockDisplay').textContent = new Date().toLocaleTimeString('fr-FR');
