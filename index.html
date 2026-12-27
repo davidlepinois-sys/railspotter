@@ -57,7 +57,7 @@
     html, body {
       margin: 0;
       padding: 0;
-      height: 100%;
+      height: 100dvh;
       width: 100%;
       overflow: hidden;
       background-color: var(--bg-app);
@@ -69,73 +69,59 @@
     .theme-muted { color: var(--text-muted); }
     .theme-accent { background-color: var(--accent); color: #0f172a; }
     .theme-accent:hover { background-color: var(--accent-hover); }
-    #map { height: 100%; width: 100%; z-index: 10; background-color: var(--bg-app); }
+    #map { height: 100%; width: 100%; min-height: 240px; z-index: 10; background-color: var(--bg-app); }
     .night-map-tiles { filter: invert(100%) hue-rotate(180deg) brightness(0.95) contrast(0.9); }
-    .train-marker-wrapper { display: flex; align-items: center; justify-content: center; transition: transform 0.8s linear; }
     .train-badge {
-      width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      border: 2px solid #ffffff; box-shadow: 0 3px 10px rgba(0,0,0,0.5); color: #fff; font-size: 13px; position: relative; cursor: pointer;
+      width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      border: 2px solid #ffffff; box-shadow: 0 3px 10px rgba(0,0,0,0.55); color: #fff; font-size: 13px; cursor: pointer;
     }
-    .train-badge.selected { transform: scale(1.25); box-shadow: 0 0 0 4px rgba(56,189,248,0.6), 0 4px 14px rgba(0,0,0,0.7); z-index: 1000 !important; }
-    .train-arrow {
-      position: absolute; top: -8px; left: 50%; transform: translateX(-50%); width: 0; height: 0;
-      border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 8px solid #fff;
-    }
-    @keyframes pulse-ring { 0% { transform: scale(0.8); opacity: 0.9; } 100% { transform: scale(2.4); opacity: 0; } }
-    .user-gps-dot { width: 16px; height: 16px; background-color: #3b82f6; border: 3px solid #fff; border-radius: 50%; position: relative; }
-    .user-gps-dot::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #3b82f6; animation: pulse-ring 1.8s infinite; }
     .leaflet-popup-content-wrapper { background-color: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 0.75rem; }
     .leaflet-popup-tip { background-color: var(--bg-panel); }
-    .map-spot-mode #map { cursor: crosshair !important; }
   </style>
 </head>
-<body class="flex flex-col h-screen w-screen overflow-hidden" data-theme="dark">
-  <header class="theme-panel border-b px-3 py-2 flex items-center justify-between gap-2 z-30 shrink-0 shadow-sm">
-    <div class="flex items-center gap-2">
-      <button id="toggleSidebarBtn" class="md:hidden p-2 rounded-lg border theme-card hover:opacity-80 transition" title="Menu">
-        <i class="fa-solid fa-bars"></i>
+<body class="flex flex-col h-dvh w-screen overflow-hidden" data-theme="dark">
+  <header class="theme-panel border-b px-2.5 py-2 flex items-center justify-between gap-1.5 z-30 shrink-0 shadow-sm">
+    <div class="flex items-center gap-2 min-w-0">
+      <button id="toggleSidebarBtn" class="md:hidden px-2.5 py-1.5 rounded-lg border theme-card text-xs font-semibold flex items-center gap-1.5 shrink-0" title="Radar / Liste">
+        <i class="fa-solid fa-radar text-sky-400"></i>
+        <span id="sidebarBtnLabel">Radar</span>
       </button>
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow shrink-0">
-        <i class="fa-solid fa-train-subway text-lg"></i>
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow shrink-0">
+        <i class="fa-solid fa-train-subway text-sm"></i>
       </div>
-      <div class="leading-tight">
-        <h1 class="font-bold text-sm sm:text-base tracking-tight flex items-center gap-2">
-          RailSpotter
-          <span class="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Direct
-          </span>
-        </h1>
-        <p class="text-[11px] theme-muted hidden lg:block">Suivi Ferroviaire en Direct — Grand Est / France</p>
+      <div class="leading-tight truncate">
+        <h1 class="font-bold text-sm tracking-tight truncate">RailSpotter</h1>
+        <p class="text-[10px] theme-muted hidden lg:block">Suivi Ferroviaire — Grand Est / France</p>
       </div>
     </div>
-    <div class="flex items-center gap-1.5 flex-wrap justify-end">
-      <select id="basemapSelect" class="px-2 py-1.5 rounded-lg border theme-card text-xs font-medium outline-none cursor-pointer">
+
+    <div class="flex items-center gap-1 shrink-0">
+      <select id="basemapSelect" class="px-1.5 py-1.5 rounded-lg border theme-card text-[11px] font-medium outline-none cursor-pointer">
         <option value="street" selected>Plan</option>
         <option value="gray">Gris</option>
-        <option value="satellite">Satellite</option>
+        <option value="satellite">Sat</option>
       </select>
-      <button id="toggleRailBtn" class="px-2.5 py-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 text-xs font-medium flex items-center gap-1.5">
+      <button id="toggleRailBtn" class="px-2 py-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 text-[11px] font-medium flex items-center gap-1" title="OpenRailwayMap">
         <i class="fa-solid fa-route text-amber-400"></i>
-        <span class="hidden sm:inline">OpenRailwayMap</span>
+        <span class="hidden sm:inline">Voies</span>
       </button>
-      <button id="locateBtn" class="px-2.5 py-1.5 rounded-lg border theme-card flex items-center gap-1.5 text-xs font-medium">
+      <button id="locateBtn" class="px-2 py-1.5 rounded-lg border theme-card text-[11px] font-medium" title="GPS">
         <i class="fa-solid fa-location-crosshairs text-sky-400"></i>
-        <span class="hidden lg:inline">GPS</span>
       </button>
-      <select id="themeSelect" class="px-2 py-1.5 rounded-lg border theme-card text-xs font-medium outline-none cursor-pointer">
+      <select id="themeSelect" class="px-1.5 py-1.5 rounded-lg border theme-card text-[11px] font-medium outline-none cursor-pointer hidden sm:block">
         <option value="dark">Nuit</option>
         <option value="light">Jour</option>
-        <option value="retro">Rétro SNCF</option>
+        <option value="retro">Rétro</option>
       </select>
-      <button id="openSettingsBtn" class="px-2.5 py-1.5 rounded-lg border theme-card flex items-center gap-1.5 text-xs font-medium">
+      <button id="openSettingsBtn" class="px-2 py-1.5 rounded-lg border theme-card text-[11px] font-medium" title="API SNCF">
         <i class="fa-solid fa-gear"></i>
-        <span class="hidden md:inline">API SNCF</span>
       </button>
     </div>
   </header>
 
   <div class="relative flex flex-1 min-h-0 overflow-hidden">
-    <aside id="sidebar" class="theme-panel border-r w-full sm:w-80 lg:w-96 flex flex-col shrink-0 z-20 absolute md:relative inset-y-0 left-0 transform transition-transform duration-300 md:translate-x-0">
+    <!-- Fermée par défaut sur mobile (-translate-x-full) pour laisser la carte visible -->
+    <aside id="sidebar" class="theme-panel border-r w-full sm:w-80 lg:w-96 flex flex-col shrink-0 z-20 absolute md:relative inset-y-0 left-0 -translate-x-full md:translate-x-0 transition-transform duration-200 shadow-2xl md:shadow-none">
       <div class="grid grid-cols-2 border-b text-xs font-semibold shrink-0" style="border-color: var(--border-color);">
         <button id="tabRadarBtn" class="py-2.5 border-b-2 border-sky-500 text-sky-400 flex items-center justify-center gap-1.5">
           <i class="fa-solid fa-radar"></i> Radar
@@ -146,17 +132,17 @@
       </div>
 
       <div id="panelRadar" class="flex-1 flex flex-col min-h-0">
-        <div class="p-3 border-b space-y-2.5 shrink-0" style="border-color: var(--border-color);">
+        <div class="p-2.5 border-b space-y-2 shrink-0" style="border-color: var(--border-color);">
           <div class="flex gap-2">
             <div class="relative flex-1">
               <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 theme-muted text-xs"></i>
-              <input id="searchInput" type="text" placeholder="N° train, gare, loco..." class="w-full pl-8 pr-3 py-2 text-xs rounded-xl border theme-card outline-none" />
+              <input id="searchInput" type="text" placeholder="N° train, gare, loco..." class="w-full pl-8 pr-2.5 py-2 text-xs rounded-xl border theme-card outline-none" />
             </div>
-            <select id="radiusSelect" class="px-2.5 py-2 rounded-xl border theme-card text-xs font-semibold outline-none cursor-pointer">
+            <select id="radiusSelect" class="px-2 py-2 rounded-xl border theme-card text-xs font-semibold outline-none cursor-pointer">
               <option value="5">5 km</option>
               <option value="15">15 km</option>
-              <option value="30" selected>30 km</option>
-              <option value="999">Tout</option>
+              <option value="30">30 km</option>
+              <option value="999" selected>Tout</option>
             </select>
           </div>
           <div class="flex flex-wrap gap-1.5" id="typeFilters">
@@ -166,26 +152,19 @@
             <button data-type="IC" class="filter-chip px-2.5 py-1 rounded-full text-[11px] font-semibold border theme-card">Intercités</button>
             <button data-type="FRET" class="filter-chip px-2.5 py-1 rounded-full text-[11px] font-semibold border theme-card">Fret</button>
           </div>
-          <div class="flex items-center justify-between text-[11px] theme-muted pt-0.5">
-            <span id="trainCountLabel">0 train détecté</span>
-            <span class="font-mono text-[10px]">Trié par distance</span>
+          <div class="flex items-center justify-between text-[11px] theme-muted">
+            <span id="trainCountLabel">0 train(s) détecté(s)</span>
+            <button id="mobileMapBtn" class="md:hidden text-sky-400 font-semibold">Voir la carte →</button>
           </div>
         </div>
         <div id="trainList" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
       </div>
 
       <div id="panelSpots" class="hidden flex-1 flex flex-col min-h-0">
-        <div class="p-3 border-b space-y-2.5 shrink-0" style="border-color: var(--border-color);">
-          <button id="togglePickSpotBtn" class="w-full py-2.5 px-3 rounded-xl border theme-card text-xs font-semibold flex items-center justify-center gap-2">
-            <i class="fa-solid fa-location-dot text-amber-400"></i>
-            <span id="pickSpotLabel">Cliquer sur la carte pour ajouter un spot</span>
+        <div class="p-2.5 border-b space-y-2 shrink-0" style="border-color: var(--border-color);">
+          <button id="addSpotHereBtn" class="w-full py-2 px-3 rounded-xl border theme-card text-xs font-semibold flex items-center justify-center gap-2">
+            <i class="fa-solid fa-location-dot text-amber-400"></i> Ajouter un spot au centre carte
           </button>
-          <div class="flex gap-2">
-            <button id="exportSpotsBtn" class="flex-1 py-2 rounded-xl border theme-card text-xs font-semibold">Exporter JSON</button>
-            <label class="flex-1 py-2 rounded-xl border theme-card text-xs font-semibold text-center cursor-pointer">
-              Importer JSON <input id="importSpotsInput" type="file" accept=".json" class="hidden" />
-            </label>
-          </div>
         </div>
         <div id="spotsList" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
       </div>
@@ -196,28 +175,44 @@
       </footer>
     </aside>
 
-    <main class="flex-1 relative h-full w-full">
+    <!-- Carte plein écran -->
+    <main class="flex-1 relative h-full w-full min-w-0">
       <div id="map"></div>
-      <div id="spotModeBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[450] px-4 py-2 rounded-full bg-amber-500 text-slate-950 font-bold text-xs shadow-lg flex items-center gap-2">
-        Cliquez sur la carte pour placer votre spot
-        <button id="cancelPickSpotBtn" class="ml-2 px-2 py-0.5 rounded-full bg-slate-950/20">Annuler</button>
-      </div>
-      <section id="trainDetailCard" class="hidden absolute bottom-3 left-3 right-3 sm:left-auto sm:right-3 sm:w-[380px] max-h-[82vh] theme-panel border rounded-2xl shadow-2xl z-[450] flex flex-col overflow-hidden">
-        <div class="px-4 py-3 border-b flex items-start justify-between gap-2" style="border-color: var(--border-color);">
+
+      <!-- Bouton flottant rapide pour ouvrir la liste radar sur mobile -->
+      <button id="fabRadarBtn" class="md:hidden fixed bottom-4 left-4 z-[440] px-3.5 py-2.5 rounded-full theme-panel border shadow-xl text-xs font-bold flex items-center gap-2">
+        <i class="fa-solid fa-list text-sky-400"></i>
+        <span id="fabCount">Trains</span>
+      </button>
+
+      <!-- Fiche compacte du train sélectionné -->
+      <section id="trainDetailCard" class="hidden fixed md:absolute bottom-3 left-3 right-3 md:left-auto md:right-3 md:w-[360px] theme-panel border rounded-2xl shadow-2xl z-[450] overflow-hidden">
+        <div class="px-3.5 py-2.5 border-b flex items-start justify-between gap-2" style="border-color: var(--border-color);">
           <div>
             <span id="detailTypeBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase text-white bg-pink-600">TGV</span>
-            <h2 id="detailTitle" class="font-bold text-base leading-tight mt-1">TGV INOUI 2314</h2>
-            <p id="detailRoute" class="text-xs theme-muted">Strasbourg → Paris-Est</p>
+            <h2 id="detailTitle" class="font-bold text-sm leading-tight mt-1">TGV INOUI 2314</h2>
+            <p id="detailRoute" class="text-[11px] theme-muted">Strasbourg → Paris-Est</p>
           </div>
           <button id="closeDetailBtn" class="p-1.5 rounded-lg"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <div class="overflow-y-auto p-4 space-y-3 text-xs">
-          <div class="p-3 rounded-xl border theme-card space-y-1">
-            <div>Vitesse : <strong id="detailSpeed">--</strong></div>
-            <div>Distance : <strong id="detailDistance">--</strong></div>
-            <div>Prochain arrêt : <strong id="detailNextStop">--</strong></div>
+        <div class="p-3 space-y-2 text-xs">
+          <div class="grid grid-cols-3 gap-1.5 text-center">
+            <div class="p-2 rounded-lg border theme-card">
+              <div class="text-[10px] theme-muted">Vitesse</div>
+              <div id="detailSpeed" class="font-bold">--</div>
+            </div>
+            <div class="p-2 rounded-lg border theme-card">
+              <div class="text-[10px] theme-muted">Distance</div>
+              <div id="detailDistance" class="font-bold">--</div>
+            </div>
+            <div class="p-2 rounded-lg border theme-card">
+              <div class="text-[10px] theme-muted">Arrêt</div>
+              <div id="detailNextStop" class="font-bold truncate">--</div>
+            </div>
           </div>
-          <a id="openGmapsBtn" href="#" target="_blank" rel="noopener noreferrer" class="block w-full py-2.5 px-3 rounded-xl theme-accent font-semibold text-center">Ouvrir dans Google Maps</a>
+          <a id="openGmapsBtn" href="#" target="_blank" rel="noopener noreferrer" class="block w-full py-2 px-3 rounded-xl theme-accent font-semibold text-center">
+            Ouvrir dans Google Maps
+          </a>
         </div>
       </section>
     </main>
@@ -268,15 +263,15 @@
 
       const state = {
         userPos: [49.2591, 4.0247],
-        radiusKm: 30,
+        radiusKm: 999,
         activeTypeFilter: 'ALL',
         searchQuery: '',
-        selectedTrainId: null,
         railVisible: true,
+        basemap: 'street',
         theme: localStorage.getItem('railspotter_theme') || 'dark',
         sncfApiKey: localStorage.getItem('railspotter_sncf_key') || '',
         spots: JSON.parse(localStorage.getItem('railspotter_spots') || '[]'),
-        trains: DEMO_TRAINS.map(t => ({ ...t, lat: t.route[0][0], lng: t.route[0][1], heading: 0, nextStop: t.route[1][2] }))
+        trains: DEMO_TRAINS.map(t => ({ ...t, lat: t.route[0][0], lng: t.route[0][1], nextStop: t.route[1][2] }))
       };
 
       const haversineKm = (lat1, lon1, lat2, lon2) => {
@@ -285,12 +280,26 @@
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       };
 
-      const map = L.map('map', { center: [49.10, 4.40], zoom: 8, zoomControl: false });
-      L.control.zoom({ position: 'bottomright' }).addTo(map);
-      const esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(map);
+      const map = L.map('map', { center: [48.85, 4.75], zoom: 7, zoomControl: false });
+      L.control.zoom({ position: 'topright' }).addTo(map);
+
+      const basemaps = {
+        street: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+        gray: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+        satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 })
+      };
+      let currentBase = basemaps.street.addTo(map);
       const openRailway = L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', { maxZoom: 19, opacity: 0.75 }).addTo(map);
       const trainLayer = L.layerGroup().addTo(map);
+      const spotLayer = L.layerGroup().addTo(map);
       let radiusCircle = null;
+
+      function applyMapFilter() {
+        const el = currentBase.getContainer && currentBase.getContainer();
+        if (!el) return;
+        const theme = document.body.getAttribute('data-theme');
+        el.classList.toggle('night-map-tiles', theme === 'dark' && state.basemap !== 'satellite');
+      }
 
       function updateOverlay() {
         if (radiusCircle) { map.removeLayer(radiusCircle); radiusCircle = null; }
@@ -299,18 +308,29 @@
         }
       }
 
+      function renderSpots() {
+        spotLayer.clearLayers();
+        const el = document.getElementById('spotsList');
+        if (!state.spots.length) {
+          el.innerHTML = '<div class="text-xs theme-muted p-3 text-center">Aucun spot enregistré.</div>';
+          return;
+        }
+        el.innerHTML = state.spots.map(s => `<button onclick="window.__rsGo(${s.lat},${s.lng})" class="w-full text-left p-2.5 rounded-xl border theme-card text-xs"><strong>${s.name}</strong><div class="text-[10px] theme-muted">${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</div></button>`).join('');
+        state.spots.forEach(s => L.circleMarker([s.lat, s.lng], { radius: 6, color: '#f59e0b', fillOpacity: 0.9 }).addTo(spotLayer).bindPopup(s.name));
+      }
+
       function render() {
         const isAll = state.radiusKm >= 900;
         const q = state.searchQuery.trim().toLowerCase();
         const items = state.trains
           .map(t => ({ ...t, dist: haversineKm(state.userPos[0], state.userPos[1], t.lat, t.lng) }))
-          .filter(t => (state.activeTypeFilter === 'ALL' || t.type === state.activeTypeFilter))
+          .filter(t => state.activeTypeFilter === 'ALL' || t.type === state.activeTypeFilter)
           .filter(t => isAll || t.dist <= state.radiusKm)
           .filter(t => !q || t.name.toLowerCase().includes(q) || t.nextStop.toLowerCase().includes(q))
           .sort((a, b) => a.dist - b.dist);
 
-        trainLayer.clearLayers();
         document.getElementById('trainCountLabel').textContent = `${items.length} train(s) détecté(s)`;
+        document.getElementById('fabCount').textContent = `${items.length} trains`;
         document.getElementById('trainList').innerHTML = items.map(t => {
           const cfg = TRAIN_TYPES[t.type];
           return `<button onclick="window.__rsSelect('${t.id}')" class="w-full text-left p-2.5 rounded-xl border theme-card flex justify-between items-center text-xs">
@@ -319,36 +339,85 @@
           </button>`;
         }).join('');
 
+        trainLayer.clearLayers();
         items.forEach(t => {
           const cfg = TRAIN_TYPES[t.type];
           L.marker([t.lat, t.lng], {
-            icon: L.divIcon({
-              className: '',
-              html: `<div class="train-badge" style="background:${cfg.color}"><i class="fa-solid ${cfg.icon}"></i></div>`,
-              iconSize: [30, 30], iconAnchor: [15, 15]
-            })
+            icon: L.divIcon({ className: '', html: `<div class="train-badge" style="background:${cfg.color}"><i class="fa-solid ${cfg.icon}"></i></div>`, iconSize: [32, 32], iconAnchor: [16, 16] })
           }).addTo(trainLayer).on('click', () => window.__rsSelect(t.id));
         });
       }
 
+      function setSidebar(open) {
+        const sb = document.getElementById('sidebar');
+        sb.classList.toggle('-translate-x-full', !open);
+        document.getElementById('sidebarBtnLabel').textContent = open ? 'Carte' : 'Radar';
+        setTimeout(() => map.invalidateSize(), 220);
+      }
+
+      window.__rsGo = (lat, lng) => { setSidebar(false); map.setView([lat, lng], 13); };
       window.__rsSelect = (id) => {
         const t = state.trains.find(x => x.id === id);
         if (!t) return;
-        state.selectedTrainId = id;
+        setSidebar(false);
+        const cfg = TRAIN_TYPES[t.type];
         document.getElementById('trainDetailCard').classList.remove('hidden');
+        document.getElementById('detailTypeBadge').textContent = cfg.label;
+        document.getElementById('detailTypeBadge').style.backgroundColor = cfg.color;
         document.getElementById('detailTitle').textContent = t.name;
         document.getElementById('detailRoute').textContent = `${t.route[0][2]} → ${t.route[t.route.length - 1][2]}`;
         document.getElementById('detailSpeed').textContent = `${t.speedKmh} km/h`;
         document.getElementById('detailDistance').textContent = `${haversineKm(state.userPos[0], state.userPos[1], t.lat, t.lng).toFixed(1)} km`;
         document.getElementById('detailNextStop').textContent = t.nextStop;
         document.getElementById('openGmapsBtn').href = `https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lng}`;
+        map.setView([t.lat, t.lng], 10);
       };
+
+      document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+        const closed = document.getElementById('sidebar').classList.contains('-translate-x-full');
+        setSidebar(closed);
+      });
+      document.getElementById('fabRadarBtn').addEventListener('click', () => setSidebar(true));
+      document.getElementById('mobileMapBtn').addEventListener('click', () => setSidebar(false));
+
+      document.getElementById('tabRadarBtn').addEventListener('click', () => {
+        document.getElementById('panelRadar').classList.remove('hidden');
+        document.getElementById('panelSpots').classList.add('hidden');
+      });
+      document.getElementById('tabSpotsBtn').addEventListener('click', () => {
+        document.getElementById('panelSpots').classList.remove('hidden');
+        document.getElementById('panelRadar').classList.add('hidden');
+      });
+
+      document.getElementById('addSpotHereBtn').addEventListener('click', () => {
+        const c = map.getCenter();
+        state.spots.unshift({ name: `Spot ${state.spots.length + 1}`, lat: c.lat, lng: c.lng });
+        localStorage.setItem('railspotter_spots', JSON.stringify(state.spots));
+        renderSpots();
+      });
+
+      document.getElementById('basemapSelect').addEventListener('change', (e) => {
+        state.basemap = e.target.value;
+        map.removeLayer(currentBase);
+        currentBase = (basemaps[state.basemap] || basemaps.street).addTo(map);
+        currentBase.once('load', applyMapFilter);
+        applyMapFilter();
+      });
 
       document.getElementById('radiusSelect').addEventListener('change', (e) => {
         state.radiusKm = Number(e.target.value);
         updateOverlay();
         render();
         if (state.radiusKm >= 900) map.setView([48.7, 4.8], 7);
+      });
+
+      document.getElementById('locateBtn').addEventListener('click', () => {
+        navigator.geolocation?.getCurrentPosition((p) => {
+          state.userPos = [p.coords.latitude, p.coords.longitude];
+          updateOverlay();
+          render();
+          map.setView(state.userPos, 10);
+        });
       });
 
       document.getElementById('searchInput').addEventListener('input', (e) => { state.searchQuery = e.target.value; render(); });
@@ -370,15 +439,13 @@
         localStorage.setItem('railspotter_sncf_key', state.sncfApiKey);
         document.getElementById('settingsModal').classList.add('hidden');
       });
-
       document.getElementById('toggleRailBtn').addEventListener('click', () => {
         state.railVisible = !state.railVisible;
         if (state.railVisible) openRailway.addTo(map); else map.removeLayer(openRailway);
       });
-
       document.getElementById('themeSelect').addEventListener('change', (e) => {
         document.body.setAttribute('data-theme', e.target.value);
-        esriStreet.getContainer()?.classList.toggle('night-map-tiles', e.target.value === 'dark');
+        applyMapFilter();
       });
 
       setInterval(() => {
@@ -394,8 +461,11 @@
         render();
       }, 1500);
 
+      currentBase.once('load', applyMapFilter);
       updateOverlay();
+      renderSpots();
       render();
+      setTimeout(() => map.invalidateSize(), 300);
     })();
   </script>
 </body>
