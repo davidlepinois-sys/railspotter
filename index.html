@@ -115,7 +115,7 @@
         <option value="light">Jour</option>
         <option value="retro">Rétro</option>
       </select>
-      <button id="openSettingsBtn" type="button" class="px-2 py-1.5 rounded-lg border theme-card text-[11px] font-medium" title="Réglages & Référentiel">
+      <button id="openSettingsBtn" type="button" class="px-2 py-1.5 rounded-lg border theme-card text-[11px] font-medium" title="Réglages, Gares & Carbone">
         <i class="fa-solid fa-gear"></i>
       </button>
     </div>
@@ -167,7 +167,7 @@
         <div id="trainList" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
       </div>
 
-      <!-- Onglet GARES (filtre kilométrique + ouverture du tableau de passages) -->
+      <!-- Onglet GARES -->
       <div id="panelStations" class="hidden flex-1 flex flex-col min-h-0">
         <div class="p-2.5 border-b space-y-2 shrink-0" style="border-color: var(--border-color);">
           <div class="flex gap-2">
@@ -284,6 +284,15 @@
             Chargement du résumé technique...
           </p>
 
+          <!-- Bloc comparatif empreinte carbone -->
+          <div id="detailCarbonBox" class="hidden p-2.5 rounded-lg border theme-card space-y-1.5 text-[11px]">
+            <div class="flex items-center justify-between font-semibold">
+              <span><i class="fa-solid fa-leaf text-emerald-400 mr-1"></i>Empreinte carbone (liaison)</span>
+              <span id="carbonDistRail" class="font-mono theme-muted">-- km</span>
+            </div>
+            <div id="carbonModesGrid" class="grid grid-cols-2 gap-1.5 font-mono text-[10px]"></div>
+          </div>
+
           <div class="flex gap-2">
             <a id="openGmapsBtn" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-3 rounded-xl theme-accent font-semibold text-center">
               Ouvrir dans Google Maps
@@ -353,16 +362,28 @@
     </div>
   </div>
 
-  <!-- Modale Référentiel & API (différée) -->
+  <!-- Modale Référentiel, Carbone & API -->
   <div id="settingsModal" class="hidden fixed inset-0 z-[1100] bg-black/60 flex items-center justify-center p-4">
     <div class="theme-panel border rounded-2xl w-full max-w-md p-5 space-y-3 text-xs">
       <div class="flex justify-between items-center">
-        <h3 class="font-bold text-sm">Référentiel Gares &amp; API (différée)</h3>
+        <h3 class="font-bold text-sm">Référentiel Gares, Carbone &amp; API</h3>
         <button id="closeSettingsBtn" type="button"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <p class="theme-muted text-[11px]">Le flux temps réel SNCF/Navitia est mis de côté pour l'instant. Vous pouvez déjà configurer le `dataset_id` OpenDataSoft des gares (cache local 24 h).</p>
+      <p class="theme-muted text-[11px]">Le flux temps réel SNCF/Navitia reste différé. Vous pouvez configurer OpenDataSoft (gares) et importer l'export JSON complet (119 lignes) de l'empreinte carbone.</p>
       <input id="odsDatasetInput" type="text" placeholder="dataset_id OpenDataSoft gares (optionnel)" class="w-full px-3 py-2 rounded-xl border theme-card font-mono" />
       <input id="odsApiKeyInput" type="password" placeholder="apikey OpenDataSoft (optionnel)" class="w-full px-3 py-2 rounded-xl border theme-card font-mono" />
+      <div class="p-2.5 rounded-xl border theme-card space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="font-semibold">Jeu Carbone JSON</span>
+          <span id="carbonStatusLabel" class="font-mono text-[10px] theme-muted">20 lignes embarquées</span>
+        </div>
+        <div class="flex gap-2">
+          <label class="flex-1 py-1.5 px-2 rounded-lg border theme-panel text-center cursor-pointer font-semibold">
+            Charger JSON <input id="carbonJsonInput" type="file" accept=".json" class="hidden" />
+          </label>
+          <button id="resetCarbonBtn" type="button" class="py-1.5 px-2.5 rounded-lg border theme-panel">Réinitialiser</button>
+        </div>
+      </div>
       <button id="saveSettingsBtn" type="button" class="w-full py-2.5 rounded-xl theme-accent font-semibold">Sauvegarder et recharger gares</button>
     </div>
   </div>
@@ -389,6 +410,29 @@
       ];
 
       const STATIONS = Object.fromEntries(FALLBACK_STATIONS.map(s => [s.code_uic, [s.lat, s.lon, s.libelle]]));
+
+      const CARBON_ROUTES = [
+        { transporteur: 'TGV', origine: 'Paris Nord', origine_uic: '87271007', destination: 'Calais Ville', destination_uic: '87317263', distance_entre_les_gares: 335, train_empreinte_carbone_kgco2e: 1.1725, distance_routiere: 297, autocar_longue_distance_empreinte_carbone_kgco2e: 11.286, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 27.918, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 26.433, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'TGV', origine: 'Paris Gare de Lyon', origine_uic: '87686006', destination: 'Montpellier Saint-Roch', destination_uic: '87773002', distance_entre_les_gares: 738.861, train_empreinte_carbone_kgco2e: 2.5860135, distance_routiere: 749, autocar_longue_distance_empreinte_carbone_kgco2e: 28.462, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 70.406, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 66.661, distance_aerienne: 596, avion_empreinte_carbone_kgco2e: 74.5 },
+        { transporteur: 'TGV', origine: 'Paris Montparnasse', origine_uic: '87391003', destination: 'Arcachon', destination_uic: '87582668', distance_entre_les_gares: 595, train_empreinte_carbone_kgco2e: 2.0825, distance_routiere: 650, autocar_longue_distance_empreinte_carbone_kgco2e: 24.7, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 61.1, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 57.85, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'TGV', origine: 'Aéroport Charles de Gaulle 2 TGV', origine_uic: '87271494', destination: 'Bruxelles Midi Brussel Zuid', destination_uic: '88140010', distance_entre_les_gares: 291, train_empreinte_carbone_kgco2e: 1.0185, distance_routiere: 289, autocar_longue_distance_empreinte_carbone_kgco2e: 10.982, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 27.166, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 25.721, distance_aerienne: 241, avion_empreinte_carbone_kgco2e: 30.125 },
+        { transporteur: 'TGV', origine: 'Paris Gare de Lyon', origine_uic: '87686006', destination: 'Chambéry - Challes-les-Eaux', destination_uic: '87741009', distance_entre_les_gares: 531.951, train_empreinte_carbone_kgco2e: 1.8618285, distance_routiere: 571, autocar_longue_distance_empreinte_carbone_kgco2e: 21.698, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 53.674, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 50.819, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'TGV', origine: 'Paris Gare de Lyon', origine_uic: '87686006', destination: 'Marseille Saint-Charles', destination_uic: '87751008', distance_entre_les_gares: 750.138, train_empreinte_carbone_kgco2e: 2.625483, distance_routiere: 775, autocar_longue_distance_empreinte_carbone_kgco2e: 29.45, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 72.85, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 68.975, distance_aerienne: 662, avion_empreinte_carbone_kgco2e: 82.75 },
+        { transporteur: 'TGV', origine: 'Aeroport CDG2 TGV Roissy', origine_uic: '87271494', destination: 'Lille Europe', destination_uic: '87223263', distance_entre_les_gares: 203, train_empreinte_carbone_kgco2e: 0.7105, distance_routiere: 201, autocar_longue_distance_empreinte_carbone_kgco2e: 7.638, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 18.894, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 17.889, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'TGV', origine: 'Paris Montparnasse', origine_uic: '87391003', destination: 'Saint-Pierre-des-Corps', destination_uic: '87571240', distance_entre_les_gares: 221, train_empreinte_carbone_kgco2e: 0.7735, distance_routiere: 239, autocar_longue_distance_empreinte_carbone_kgco2e: 9.082, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 22.466, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 21.271, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'TGV', origine: 'Paris Gare de Lyon', origine_uic: '87686006', destination: 'Dijon', destination_uic: '87713040', distance_entre_les_gares: 290, train_empreinte_carbone_kgco2e: 1.015, distance_routiere: 315, autocar_longue_distance_empreinte_carbone_kgco2e: 11.97, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 29.61, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 28.035, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'TGV', origine: 'Lyon Part Dieu', origine_uic: '87723197', destination: 'Marseille Saint-Charles', destination_uic: '87751008', distance_entre_les_gares: 325, train_empreinte_carbone_kgco2e: 1.1375, distance_routiere: 315, autocar_longue_distance_empreinte_carbone_kgco2e: 11.97, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 29.61, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 28.035, distance_aerienne: 277, avion_empreinte_carbone_kgco2e: 34.625 },
+        { transporteur: 'TGV', origine: 'Paris Montparnasse', origine_uic: '87391003', destination: 'Angoulême', destination_uic: '87583005', distance_entre_les_gares: 428, train_empreinte_carbone_kgco2e: 1.498, distance_routiere: 450, autocar_longue_distance_empreinte_carbone_kgco2e: 17.1, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 42.3, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 40.05, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'TGV', origine: 'Paris Est', origine_uic: '87113001', destination: 'Metz', destination_uic: '87192039', distance_entre_les_gares: 352, train_empreinte_carbone_kgco2e: 1.232, distance_routiere: 332, autocar_longue_distance_empreinte_carbone_kgco2e: 12.616, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 31.208, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 29.548, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'TGV', origine: 'Paris Est', origine_uic: '87113001', destination: 'Nancy', destination_uic: '87141002', distance_entre_les_gares: 367, train_empreinte_carbone_kgco2e: 1.2845, distance_routiere: 386, autocar_longue_distance_empreinte_carbone_kgco2e: 14.668, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 36.284, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 34.354, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'International', origine: 'Paris Gare de Lyon', origine_uic: '87686006', destination: 'Oulx Cesana Clav Sestriere', destination_uic: '83002048', distance_entre_les_gares: 660, train_empreinte_carbone_kgco2e: 6.534, distance_routiere: 698, autocar_longue_distance_empreinte_carbone_kgco2e: 26.524, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 65.612, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 62.122, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'International', origine: 'Paris Gare de Lyon', origine_uic: '87686006', destination: 'Torino Porta Susa', destination_uic: '83002220', distance_entre_les_gares: 734, train_empreinte_carbone_kgco2e: 7.2666, distance_routiere: 776, autocar_longue_distance_empreinte_carbone_kgco2e: 29.488, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 72.944, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 69.064, distance_aerienne: 586, avion_empreinte_carbone_kgco2e: 73.25 },
+        { transporteur: 'International', origine: 'Paris Gare de Lyon', origine_uic: '87686006', destination: 'Milano P Garibaldi', destination_uic: '83016451', distance_entre_les_gares: 877, train_empreinte_carbone_kgco2e: 8.6823, distance_routiere: 913, autocar_longue_distance_empreinte_carbone_kgco2e: 34.694, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 85.822, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 81.257, distance_aerienne: 642, avion_empreinte_carbone_kgco2e: 80.25 },
+        { transporteur: 'International', origine: 'Paris Est', origine_uic: '87113001', destination: 'Freiburg Breisgau HBF', destination_uic: '80143503', distance_entre_les_gares: 530, train_empreinte_carbone_kgco2e: 4.823, distance_routiere: 596, autocar_longue_distance_empreinte_carbone_kgco2e: 22.648, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 56.024, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 53.044, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'TER', origine: 'Rennes', origine_uic: '87471003', destination: 'Brest', destination_uic: '87474007', distance_entre_les_gares: 249, train_empreinte_carbone_kgco2e: 5.9262, distance_routiere: 244, autocar_longue_distance_empreinte_carbone_kgco2e: 9.272, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 22.936, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 21.716, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'TER', origine: 'Paris Saint-Lazare', origine_uic: '87384008', destination: 'Caen', destination_uic: '87444000', distance_entre_les_gares: 239, train_empreinte_carbone_kgco2e: 5.6882, distance_routiere: 249, autocar_longue_distance_empreinte_carbone_kgco2e: 9.462, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 23.406, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 22.161, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null },
+        { transporteur: 'TER', origine: 'Paris Saint-Lazare', origine_uic: '87384008', destination: 'Trouville-Deauville', destination_uic: '87444372', distance_entre_les_gares: 219, train_empreinte_carbone_kgco2e: 5.2122, distance_routiere: 213, autocar_longue_distance_empreinte_carbone_kgco2e: 8.094, voiture_electrique_2_2_pers_empreinte_carbone_kgco2e: 20.022, voiture_thermique_2_2_pers_empreinte_carbone_kgco2e: 18.957, distance_aerienne: null, avion_empreinte_carbone_kgco2e: null }
+      ];
 
       const TRAIN_TYPES = {
         TGV: { label: 'TGV', color: '#c2185b', icon: 'fa-bolt' },
@@ -436,6 +480,34 @@
         const a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lon2 - lon1) / 2) ** 2;
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       };
+
+      function getCarbonDataset() {
+        try {
+          const imported = JSON.parse(localStorage.getItem('railspotter_carbon_json') || 'null');
+          if (Array.isArray(imported?.results) && imported.results.length) return imported.results;
+          if (Array.isArray(imported) && imported.length) return imported;
+        } catch {}
+        return CARBON_ROUTES;
+      }
+
+      function updateCarbonStatusLabel() {
+        const el = document.getElementById('carbonStatusLabel');
+        if (!el) return;
+        const ds = getCarbonDataset();
+        const isCustom = Boolean(localStorage.getItem('railspotter_carbon_json'));
+        el.textContent = isCustom ? `${ds.length} lignes (JSON local)` : '20 lignes embarquées';
+      }
+
+      function findCarbonMatch(originLabel, destLabel) {
+        const norm = s => (s || '').toLowerCase().replace('-ville', '').replace(/[^a-z0-9]/g, '');
+        const o = norm(originLabel), d = norm(destLabel);
+        return getCarbonDataset().find(r => {
+          const ro = norm(r.origine), rd = norm(r.destination);
+          const forward = (ro.includes(o) || o.includes(ro)) && (rd.includes(d) || d.includes(rd));
+          const reverse = (ro.includes(d) || d.includes(ro)) && (rd.includes(o) || o.includes(rd));
+          return forward || reverse;
+        }) || null;
+      }
 
       const map = L.map('map', { center: [46.8, 2.5], zoom: 6, zoomControl: false });
       L.control.zoom({ position: 'topright' }).addTo(map);
@@ -704,6 +776,30 @@
         document.getElementById('detailCoords').textContent = `${t.lat.toFixed(4)}, ${t.lng.toFixed(4)}`;
         document.getElementById('openGmapsBtn').href = `https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lng}`;
 
+        const carbonBox = document.getElementById('detailCarbonBox');
+        const carbonGrid = document.getElementById('carbonModesGrid');
+        const match = findCarbonMatch(t.route[0][2], t.route[t.route.length - 1][2]);
+        if (match) {
+          carbonBox.classList.remove('hidden');
+          document.getElementById('carbonDistRail').textContent = `${match.distance_entre_les_gares} km rail`;
+          const modes = [
+            ['Train', match.train_empreinte_carbone_kgco2e, 'text-emerald-400'],
+            ['Car', match.autocar_longue_distance_empreinte_carbone_kgco2e, 'text-sky-300'],
+            ['Élec (2,2p)', match.voiture_electrique_2_2_pers_empreinte_carbone_kgco2e, 'text-amber-300'],
+            ['Thermique', match.voiture_thermique_2_2_pers_empreinte_carbone_kgco2e, 'text-rose-300']
+          ];
+          if (match.avion_empreinte_carbone_kgco2e != null) {
+            modes.push(['Avion', match.avion_empreinte_carbone_kgco2e, 'text-purple-300']);
+          }
+          carbonGrid.innerHTML = modes.map(([label, val, cls]) => `
+            <div class="p-1.5 rounded border theme-panel flex justify-between">
+              <span>${label}</span><strong class="${cls}">${Number(val).toFixed(2)} kg</strong>
+            </div>
+          `).join('');
+        } else {
+          carbonBox.classList.add('hidden');
+        }
+
         const img = document.getElementById('detailLocoImg');
         const ph = document.getElementById('detailLocoPlaceholder');
         img.classList.add('hidden'); ph.classList.remove('hidden');
@@ -823,9 +919,25 @@
         try { const arr = JSON.parse(await f.text()); if (Array.isArray(arr)) { state.spots = arr; saveSpots(); renderSpots(); } } catch {}
       });
 
+      document.getElementById('carbonJsonInput').addEventListener('change', async (e) => {
+        const f = e.target.files?.[0]; if (!f) return;
+        try {
+          const parsed = JSON.parse(await f.text());
+          const rows = Array.isArray(parsed?.results) ? parsed.results : (Array.isArray(parsed) ? parsed : null);
+          if (!rows?.length) return;
+          localStorage.setItem('railspotter_carbon_json', JSON.stringify(rows));
+          updateCarbonStatusLabel();
+        } catch {}
+      });
+      document.getElementById('resetCarbonBtn').addEventListener('click', () => {
+        localStorage.removeItem('railspotter_carbon_json');
+        updateCarbonStatusLabel();
+      });
+
       document.getElementById('openSettingsBtn').addEventListener('click', () => {
         document.getElementById('odsDatasetInput').value = state.odsDataset;
         document.getElementById('odsApiKeyInput').value = state.odsKey;
+        updateCarbonStatusLabel();
         document.getElementById('settingsModal').classList.remove('hidden');
       });
       document.getElementById('closeSettingsBtn').addEventListener('click', () => document.getElementById('settingsModal').classList.add('hidden'));
@@ -855,6 +967,7 @@
       }, 1500);
 
       currentBase.once('load', applyMapFilter);
+      updateCarbonStatusLabel();
       updateTrainCircle();
       renderSpots();
       renderTrains();
