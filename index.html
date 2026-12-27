@@ -93,7 +93,7 @@
       </div>
       <div class="leading-tight truncate">
         <h1 class="font-bold text-sm tracking-tight truncate">RailSpotter</h1>
-        <p class="text-[10px] theme-muted hidden lg:block">Suivi Ferroviaire — France (Simulation + Référentiel Gares)</p>
+        <p class="text-[10px] theme-muted hidden lg:block">Suivi Ferroviaire — Simulation France + Référentiel Gares</p>
       </div>
     </div>
 
@@ -286,9 +286,9 @@
 
           <!-- Bloc comparatif empreinte carbone -->
           <div id="detailCarbonBox" class="hidden p-2.5 rounded-lg border theme-card space-y-1.5 text-[11px]">
-            <div class="flex items-center justify-between font-semibold">
-              <span><i class="fa-solid fa-leaf text-emerald-400 mr-1"></i>Empreinte carbone (liaison)</span>
-              <span id="carbonDistRail" class="font-mono theme-muted">-- km</span>
+            <div class="flex items-center justify-between font-semibold gap-2">
+              <span><i class="fa-solid fa-leaf text-emerald-400 mr-1"></i>Impact CO2 (simulation)</span>
+              <span id="carbonDistRail" class="font-mono theme-muted text-right">-- km</span>
             </div>
             <div id="carbonModesGrid" class="grid grid-cols-2 gap-1.5 font-mono text-[10px]"></div>
           </div>
@@ -306,13 +306,13 @@
     </main>
   </div>
 
-  <!-- Modale Tableau de Gare (style trainspotter.ragaz.net) -->
+  <!-- Modale Tableau de Gare -->
   <div id="stationBoardModal" class="hidden fixed inset-0 z-[1150] bg-black/70 flex items-center justify-center p-2 sm:p-4">
     <div class="theme-panel border rounded-2xl w-full max-w-4xl max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl">
       <div class="px-4 py-3 bg-blue-700 text-white flex items-center justify-between gap-2 shrink-0">
         <div>
           <h3 id="boardStationTitle" class="font-bold text-base leading-tight">Gare</h3>
-          <p class="text-[11px] text-blue-100">Tableau des arrivées et départs (données simulées — prêt pour API SNCF)</p>
+          <p class="text-[11px] text-blue-100">Tableau des arrivées et départs (simulation — prêt pour API SNCF)</p>
         </div>
         <button id="closeBoardBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/15"><i class="fa-solid fa-xmark"></i></button>
       </div>
@@ -369,7 +369,7 @@
         <h3 class="font-bold text-sm">Référentiel Gares, Carbone &amp; API</h3>
         <button id="closeSettingsBtn" type="button"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <p class="theme-muted text-[11px]">Le flux temps réel SNCF/Navitia reste différé. Vous pouvez configurer OpenDataSoft (gares) et importer l'export JSON complet (119 lignes) de l'empreinte carbone.</p>
+      <p class="theme-muted text-[11px]">Pas de GPS SNCF temps réel en statique. Configurez OpenDataSoft (gares) et importez l'export JSON complet (119 lignes) de l'empreinte carbone.</p>
       <input id="odsDatasetInput" type="text" placeholder="dataset_id OpenDataSoft gares (optionnel)" class="w-full px-3 py-2 rounded-xl border theme-card font-mono" />
       <input id="odsApiKeyInput" type="password" placeholder="apikey OpenDataSoft (optionnel)" class="w-full px-3 py-2 rounded-xl border theme-card font-mono" />
       <div class="p-2.5 rounded-xl border theme-card space-y-1.5">
@@ -443,12 +443,17 @@
 
       const DEMO_TRAINS = [
         { id: 'TGV-2314', name: 'TGV INOUI 2314', type: 'TGV', operator: 'SNCF Voyageurs', locoModel: 'TGV Duplex', wikiQuery: 'TGV Duplex', speedKmh: 295, delayMin: 0, route: [STATIONS['87212027'], STATIONS['87171009'], STATIONS['87113001']], progress: 0.44 },
+        { id: 'TGV-5042', name: 'TGV INOUI 5042', type: 'TGV', operator: 'SNCF Voyageurs', locoModel: 'TGV Duplex', wikiQuery: 'TGV Duplex', speedKmh: 305, delayMin: 0, route: [STATIONS['87113001'], STATIONS['87140004']], progress: 0.35 },
+        { id: 'TGV-5128', name: 'TGV INOUI 5128', type: 'TGV', operator: 'SNCF Voyageurs', locoModel: 'TGV Réseau', wikiQuery: 'TGV Réseau', speedKmh: 298, delayMin: 2, route: [STATIONS['87113001'], STATIONS['87192034']], progress: 0.55 },
         { id: 'TER-839102', name: 'TER Grand Est 839102', type: 'TER', operator: 'SNCF TER Fluo', locoModel: 'AGC B 82500', wikiQuery: 'B 82500', speedKmh: 135, delayMin: 3, route: [STATIONS['87171007'], STATIONS['87171009'], STATIONS['87140004']], progress: 0.25 },
-        { id: 'TGV-6107', name: 'TGV INOUI 6107', type: 'TGV', operator: 'SNCF Voyageurs', locoModel: 'TGV Duplex', wikiQuery: 'TGV Duplex', speedKmh: 300, delayMin: 0, route: [STATIONS['87113001'], STATIONS['87722003'], STATIONS['87751008']], progress: 0.38 },
+        { id: 'TGV-6107', name: 'TGV INOUI 6107', type: 'TGV', operator: 'SNCF Voyageurs', locoModel: 'TGV Duplex', wikiQuery: 'TGV Duplex', speedKmh: 300, delayMin: 0, route: [STATIONS['87722003'], STATIONS['87751008']], progress: 0.38 },
+        { id: 'TGV-6615', name: 'TGV INOUI 6615', type: 'TGV', operator: 'SNCF Voyageurs', locoModel: 'TGV Duplex', wikiQuery: 'TGV Duplex', speedKmh: 310, delayMin: 0, route: [STATIONS['87113001'], STATIONS['87751008']], progress: 0.48 },
         { id: 'IC-8405', name: 'Intercités Sud-Ouest', type: 'IC', operator: 'SNCF Intercités', locoModel: 'Coradia Liner', wikiQuery: 'Coradia Liner', speedKmh: 160, delayMin: 4, route: [STATIONS['87113001'], STATIONS['87581009'], STATIONS['87611004']], progress: 0.52 },
         { id: 'TGV-7012', name: 'TGV INOUI 7012', type: 'TGV', operator: 'SNCF Voyageurs', locoModel: 'TGV Réseau', wikiQuery: 'TGV Réseau', speedKmh: 290, delayMin: 0, route: [STATIONS['87286005'], STATIONS['87113001']], progress: 0.45 },
         { id: 'TER-85710', name: 'TER Ouest Atlantique', type: 'TER', operator: 'SNCF TER', locoModel: 'Régiolis', wikiQuery: 'Régiolis', speedKmh: 140, delayMin: 0, route: [STATIONS['87481002'], STATIONS['87471003']], progress: 0.30 },
-        { id: 'FRET-42081', name: 'Fret SNCF 42081', type: 'FRET', operator: 'Hexafret', locoModel: 'BB 75000', wikiQuery: 'BB 75000', speedKmh: 95, delayMin: 7, route: [STATIONS['87192034'], STATIONS['87171009'], STATIONS['87171007']], progress: 0.60 }
+        { id: 'TER-21402', name: 'TER Bretagne 21402', type: 'TER', operator: 'SNCF TER', locoModel: 'Régiolis', wikiQuery: 'Régiolis', speedKmh: 150, delayMin: 0, route: [STATIONS['87471003'], [48.3904, -4.4861, 'Brest']], progress: 0.62 },
+        { id: 'FRET-42081', name: 'Fret SNCF 42081', type: 'FRET', operator: 'Hexafret', locoModel: 'BB 75000', wikiQuery: 'BB 75000', speedKmh: 95, delayMin: 7, route: [STATIONS['87192034'], STATIONS['87171009'], STATIONS['87171007']], progress: 0.60 },
+        { id: 'FRET-59104', name: 'Fret Nord-Est 59104', type: 'FRET', operator: 'Fret SNCF', locoModel: 'BB 75000', wikiQuery: 'BB 75000', speedKmh: 88, delayMin: 12, route: [STATIONS['87286005'], STATIONS['87171007']], progress: 0.22 }
       ];
 
       const state = {
@@ -499,14 +504,25 @@
       }
 
       function findCarbonMatch(originLabel, destLabel) {
-        const norm = s => (s || '').toLowerCase().replace('-ville', '').replace(/[^a-z0-9]/g, '');
+        const norm = s => (s || '').toLowerCase()
+          .replace(/\b(gare de|saint-|ville)\b/g, ' ')
+          .replace('-ville', '')
+          .replace(/[^a-z0-9]/g, '');
         const o = norm(originLabel), d = norm(destLabel);
-        return getCarbonDataset().find(r => {
+        const rows = getCarbonDataset();
+
+        const exact = rows.find(r => {
           const ro = norm(r.origine), rd = norm(r.destination);
-          const forward = (ro.includes(o) || o.includes(ro)) && (rd.includes(d) || d.includes(rd));
-          const reverse = (ro.includes(d) || d.includes(ro)) && (rd.includes(o) || o.includes(rd));
-          return forward || reverse;
-        }) || null;
+          return ((ro.includes(o) || o.includes(ro)) && (rd.includes(d) || d.includes(rd)))
+              || ((ro.includes(d) || d.includes(ro)) && (rd.includes(o) || o.includes(rd)));
+        });
+        if (exact) return { ...exact, estimated: false };
+
+        const partial = rows.find(r => {
+          const ro = norm(r.origine), rd = norm(r.destination);
+          return (o && (ro.includes(o) || rd.includes(o))) || (d && (ro.includes(d) || rd.includes(d)));
+        });
+        return partial ? { ...partial, estimated: true } : null;
       }
 
       const map = L.map('map', { center: [46.8, 2.5], zoom: 6, zoomControl: false });
@@ -781,7 +797,8 @@
         const match = findCarbonMatch(t.route[0][2], t.route[t.route.length - 1][2]);
         if (match) {
           carbonBox.classList.remove('hidden');
-          document.getElementById('carbonDistRail').textContent = `${match.distance_entre_les_gares} km rail`;
+          document.getElementById('carbonDistRail').textContent =
+            `${match.distance_entre_les_gares} km${match.estimated ? ' · liaison proche' : ''}`;
           const modes = [
             ['Train', match.train_empreinte_carbone_kgco2e, 'text-emerald-400'],
             ['Car', match.autocar_longue_distance_empreinte_carbone_kgco2e, 'text-sky-300'],
@@ -953,7 +970,7 @@
       setInterval(() => {
         document.getElementById('clockDisplay').textContent = new Date().toLocaleTimeString('fr-FR');
         state.trains.forEach(t => {
-          t.progress = (t.progress + 0.01) % 1;
+          t.progress = (t.progress + 0.008) % 1;
           const idx = Math.min(Math.floor(t.progress * (t.route.length - 1)), t.route.length - 2);
           const frac = (t.progress * (t.route.length - 1)) - idx;
           t.lat = t.route[idx][0] + (t.route[idx + 1][0] - t.route[idx][0]) * frac;
