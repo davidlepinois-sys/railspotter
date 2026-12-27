@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<meta name="theme-color" content="#0f172a">
   <title>RailSpotter — Suivi Ferroviaire en Direct</title>
   <!-- Police Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1283,5 +1286,12 @@
       setInterval(updateTrains, 1000);
     })();
   </script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+</script>
 </body>
 </html>
