@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RailSpotter — Test Étape 1</title>
+  <title>RailSpotter — Étape 1 (Gares &amp; Rayon)</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <link
@@ -42,7 +42,7 @@
       padding: 0.65rem 0.9rem;
       display: flex;
       flex-wrap: wrap;
-      gap: 0.6rem 0.9rem;
+      gap: 0.55rem 0.85rem;
       align-items: center;
       justify-content: space-between;
     }
@@ -50,7 +50,7 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 0.6rem;
+      gap: 0.55rem;
       font-weight: 700;
       letter-spacing: 0.02em;
     }
@@ -77,7 +77,7 @@
       border: 1px solid var(--border);
       border-radius: 6px;
       padding: 0.4rem 0.6rem;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
     }
 
     input::placeholder { color: var(--muted); }
@@ -95,7 +95,7 @@
 
     .layout {
       display: grid;
-      grid-template-columns: 1fr 330px;
+      grid-template-columns: 1fr 345px;
       min-height: 0;
     }
 
@@ -133,6 +133,7 @@
       display: flex;
       justify-content: space-between;
       gap: 0.5rem;
+      margin-bottom: 0.2rem;
     }
 
     .status-ok { color: var(--ok); }
@@ -171,10 +172,17 @@
       color: var(--muted);
     }
 
+    .row-flex {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      margin-top: 0.45rem;
+    }
+
     @media (max-width: 860px) {
       .layout {
         grid-template-columns: 1fr;
-        grid-template-rows: 58dvh 1fr;
+        grid-template-rows: 56dvh 1fr;
       }
       aside {
         border-left: 0;
@@ -187,12 +195,18 @@
   <header>
     <div class="brand">
       <span>RailSpotter</span>
-      <span class="badge">Étape 1 · Gares &amp; Cache</span>
+      <span class="badge">Étape 1 · Gares &amp; Rayon</span>
     </div>
     <div class="controls">
-      <input id="datasetIdInput" type="text" placeholder="dataset_id gares SNCF" size="24" />
-      <input id="whereInput" type="text" value='departemen="MARNE"' placeholder='ex: departemen="MARNE"' size="20" />
-      <input id="apiKeyInput" type="password" placeholder="apikey OpenDataSoft (optionnel)" size="22" />
+      <input id="datasetIdInput" type="text" placeholder="dataset_id gares SNCF" size="22" />
+      <input id="whereInput" type="text" value='departemen="MARNE"' placeholder='ex: departemen="MARNE" (vide = tout)' size="20" />
+      <select id="radiusSelect" title="Rayon de proximité">
+        <option value="25">Rayon 25 km</option>
+        <option value="50">Rayon 50 km</option>
+        <option value="100">Rayon 100 km</option>
+        <option value="all" selected>Tout (pas de rayon)</option>
+      </select>
+      <input id="apiKeyInput" type="password" placeholder="apikey OpenDataSoft (optionnel)" size="20" />
       <button id="loadBtn" class="primary" type="button">Charger gares</button>
       <button id="refreshBtn" type="button">Forcer MAJ</button>
     </div>
@@ -208,12 +222,20 @@
           <strong id="sourceBadge" class="status-warn">en attente</strong>
         </div>
         <div class="status-line">
-          <span>Gares chargées :</span>
+          <span>Gares affichées :</span>
           <strong id="countBadge">0</strong>
         </div>
-        <div style="margin-top:0.5rem; display:flex; gap:0.7rem; flex-wrap:wrap;">
+        <div class="status-line">
+          <span>Centre rayon :</span>
+          <strong id="centerBadge">Sommepy-Tahure (défaut)</strong>
+        </div>
+        <div class="row-flex">
           <label class="inline"><input id="filterVoyageurs" type="checkbox" checked /> Voyageurs</label>
           <label class="inline"><input id="filterFret" type="checkbox" checked /> Fret</label>
+        </div>
+        <div class="row-flex">
+          <button id="gpsBtn" type="button">Ma position GPS</button>
+          <button id="clearWhereBtn" type="button">Vider filtre dept</button>
         </div>
       </div>
 
@@ -240,7 +262,7 @@
   <script>
     const RailSpotterStations = (() => {
       const DEFAULT_BASE_URL = 'https://data.sncf.com/api/explore/v2.1';
-      const CACHE_KEY = 'railspotter_stations_cache_v1';
+      const CACHE_KEY = 'railspotter_stations_cache_v2';
       const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
       const FALLBACK_STATIONS = [
@@ -257,18 +279,6 @@
           lon: 4.3569
         },
         {
-          code_uic: '87171348',
-          libelle: 'Vitry-le-François',
-          commune: 'VITRY-LE-FRANCOIS',
-          departemen: 'MARNE',
-          code_ligne: '070000',
-          pk: '205+500',
-          fret: true,
-          voyageurs: true,
-          lat: 48.7244,
-          lon: 4.5819
-        },
-        {
           code_uic: '87731448',
           libelle: 'Porte Maillot',
           commune: 'PARIS',
@@ -279,6 +289,18 @@
           voyageurs: true,
           lat: 48.878028,
           lon: 2.282701
+        },
+        {
+          code_uic: '87753509',
+          libelle: 'Martigues',
+          commune: 'MARTIGUES',
+          departemen: 'BOUCHES-DU-RHONE',
+          code_ligne: '935000',
+          pk: '839+890',
+          fret: true,
+          voyageurs: true,
+          lat: 43.38758,
+          lon: 5.025059
         }
       ];
 
@@ -319,9 +341,7 @@
       function writeCache(suffix, stations) {
         try {
           localStorage.setItem(cacheKey(suffix), JSON.stringify({ savedAt: Date.now(), stations }));
-        } catch {
-          // Ignore quota/private mode errors
-        }
+        } catch {}
       }
 
       async function fetchStations({
@@ -329,11 +349,12 @@
         datasetId = '',
         apiKey = '',
         where = '',
-        limit = 100,
-        offset = 0,
+        maxPages = 5, // jusqu'à 500 gares si filtre vide (100/page max ODS)
         forceRefresh = false
       }) {
-        const suffix = `${datasetId}_${where}_${limit}_${offset}`;
+        const cleanWhere = (where || '').trim();
+        const suffix = `${datasetId}__${cleanWhere || 'ALL'}__p${maxPages}`;
+
         if (!datasetId) {
           return { stations: FALLBACK_STATIONS, source: 'fallback' };
         }
@@ -343,25 +364,41 @@
           if (cached?.length) return { stations: cached, source: 'cache' };
         }
 
-        const params = new URLSearchParams({
-          limit: String(Math.min(limit, 100)),
-          offset: String(offset)
-        });
-        if (where) params.set('where', where);
-        if (apiKey) params.set('apikey', apiKey);
-
-        const url = `${baseUrl.replace(/\/$/, '')}/catalog/datasets/${encodeURIComponent(datasetId)}/records?${params.toString()}`;
+        const all = [];
+        let totalCount = 0;
 
         try {
-          const res = await fetch(url, { headers: { Accept: 'application/json' } });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          const stations = (data.results || [])
-            .map(normalizeRecord)
-            .filter((s) => s.lat !== null && s.lon !== null);
+          for (let page = 0; page < maxPages; page++) {
+            const offset = page * 100;
+            if (offset + 100 >= 10000) break;
 
-          writeCache(suffix, stations);
-          return { stations, source: 'network', totalCount: data.total_count ?? stations.length };
+            const params = new URLSearchParams({
+              limit: '100',
+              offset: String(offset)
+            });
+            if (cleanWhere) params.set('where', cleanWhere);
+            if (apiKey) params.set('apikey', apiKey);
+
+            const url = `${baseUrl.replace(/\/$/, '')}/catalog/datasets/${encodeURIComponent(datasetId)}/records?${params.toString()}`;
+            const res = await fetch(url, { headers: { Accept: 'application/json' } });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+
+            totalCount = data.total_count ?? totalCount;
+            const batch = (data.results || [])
+              .map(normalizeRecord)
+              .filter((s) => s.lat !== null && s.lon !== null);
+
+            all.push(...batch);
+            if (batch.length < 100 || all.length >= totalCount) break;
+          }
+
+          if (!all.length) {
+            return { stations: [], source: 'network', totalCount: 0 };
+          }
+
+          writeCache(suffix, all);
+          return { stations: all, source: 'network', totalCount };
         } catch (err) {
           const stale = readCache(suffix, true);
           if (stale?.length) return { stations: stale, source: 'stale-cache', error: err.message };
@@ -372,8 +409,19 @@
       return { fetchStations, FALLBACK_STATIONS };
     })();
 
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(a));
+    }
+
     // --- Carte Leaflet + OpenRailwayMap ---
-    const map = L.map('map').setView([48.95, 4.45], 8);
+    const map = L.map('map').setView([48.95, 4.45], 7);
 
     const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -395,16 +443,21 @@
     L.control.layers({ 'OSM Standard': osm, 'Esri Satellite': esriWorld }, { 'OpenRailwayMap': openRailway }).addTo(map);
 
     const markersLayer = L.layerGroup().addTo(map);
+    let radiusCircle = null;
 
     // --- UI & État ---
     const els = {
       datasetId: document.getElementById('datasetIdInput'),
       where: document.getElementById('whereInput'),
+      radius: document.getElementById('radiusSelect'),
       apiKey: document.getElementById('apiKeyInput'),
       loadBtn: document.getElementById('loadBtn'),
       refreshBtn: document.getElementById('refreshBtn'),
+      gpsBtn: document.getElementById('gpsBtn'),
+      clearWhereBtn: document.getElementById('clearWhereBtn'),
       sourceBadge: document.getElementById('sourceBadge'),
       countBadge: document.getElementById('countBadge'),
+      centerBadge: document.getElementById('centerBadge'),
       filterVoyageurs: document.getElementById('filterVoyageurs'),
       filterFret: document.getElementById('filterFret'),
       search: document.getElementById('searchInput'),
@@ -412,14 +465,17 @@
       trainsList: document.getElementById('trainsList')
     };
 
-    const PREFS_KEY = 'railspotter_prefs_v1';
-    let currentStations = [];
+    const PREFS_KEY = 'railspotter_prefs_v2';
+    let userCenter = { lat: 49.185, lon: 4.555, label: 'Sommepy-Tahure (défaut)' };
+    let allStations = [];
+    let shouldFitBounds = true;
 
     function loadPrefs() {
       try {
         const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
         if (p.datasetId) els.datasetId.value = p.datasetId;
-        if (p.where) els.where.value = p.where;
+        if (typeof p.where === 'string') els.where.value = p.where;
+        if (p.radius) els.radius.value = p.radius;
         if (p.apiKey) els.apiKey.value = p.apiKey;
       } catch {}
     }
@@ -429,27 +485,58 @@
         localStorage.setItem(PREFS_KEY, JSON.stringify({
           datasetId: els.datasetId.value.trim(),
           where: els.where.value.trim(),
+          radius: els.radius.value,
           apiKey: els.apiKey.value
         }));
       } catch {}
+    }
+
+    function updateRadiusCircle(isAll, radiusKm) {
+      if (radiusCircle) {
+        map.removeLayer(radiusCircle);
+        radiusCircle = null;
+      }
+      if (!isAll && radiusKm > 0) {
+        radiusCircle = L.circle([userCenter.lat, userCenter.lon], {
+          radius: radiusKm * 1000,
+          color: '#38bdf8',
+          fillColor: '#38bdf8',
+          fillOpacity: 0.08,
+          weight: 1.5,
+          dashArray: '5 5'
+        }).addTo(map);
+      }
     }
 
     function renderStations() {
       const q = els.search.value.trim().toLowerCase();
       const showVoy = els.filterVoyageurs.checked;
       const showFret = els.filterFret.checked;
+      const radiusVal = els.radius.value;
+      const isAll = radiusVal === 'all' || Number(radiusVal) <= 0;
+      const radiusKm = isAll ? Infinity : Number(radiusVal);
 
-      const filtered = currentStations.filter((s) => {
-        const typeOk = (showVoy && s.voyageurs) || (showFret && s.fret) || (!s.voyageurs && !s.fret);
-        if (!typeOk) return false;
-        if (!q) return true;
-        return (
-          s.libelle.toLowerCase().includes(q) ||
-          s.code_uic.toLowerCase().includes(q) ||
-          s.commune.toLowerCase().includes(q) ||
-          s.pk.toLowerCase().includes(q)
-        );
-      });
+      els.centerBadge.textContent = userCenter.label;
+      updateRadiusCircle(isAll, radiusKm);
+
+      const filtered = allStations
+        .map((s) => ({
+          ...s,
+          distKm: haversineKm(userCenter.lat, userCenter.lon, s.lat, s.lon)
+        }))
+        .filter((s) => {
+          const typeOk = (showVoy && s.voyageurs) || (showFret && s.fret) || (!s.voyageurs && !s.fret);
+          if (!typeOk) return false;
+          if (!isAll && s.distKm > radiusKm) return false;
+          if (!q) return true;
+          return (
+            s.libelle.toLowerCase().includes(q) ||
+            s.code_uic.toLowerCase().includes(q) ||
+            s.commune.toLowerCase().includes(q) ||
+            s.departemen.toLowerCase().includes(q) ||
+            s.pk.toLowerCase().includes(q)
+          );
+        });
 
       markersLayer.clearLayers();
       els.stationsList.innerHTML = '';
@@ -463,8 +550,8 @@
           weight: 2
         }).bindPopup(
           `<strong>${s.libelle}</strong><br>` +
-          `UIC: ${s.code_uic || '—'} · Ligne: ${s.code_ligne || '—'} · PK: ${s.pk || '—'}<br>` +
-          `Voyageurs: ${s.voyageurs ? 'Oui' : 'Non'} · Fret: ${s.fret ? 'Oui' : 'Non'}`
+          `${s.commune} (${s.departemen || '—'}) · ${s.distKm.toFixed(1)} km<br>` +
+          `UIC: ${s.code_uic || '—'} · Ligne: ${s.code_ligne || '—'} · PK: ${s.pk || '—'}`
         );
         marker.addTo(markersLayer);
         bounds.push([s.lat, s.lon]);
@@ -472,8 +559,8 @@
         const row = document.createElement('div');
         row.className = 'item';
         row.innerHTML = `
-          <div><strong>${s.libelle}</strong> <span class="meta">(${s.code_uic})</span></div>
-          <div class="meta">${s.commune} · Ligne ${s.code_ligne} · PK ${s.pk}</div>
+          <div><strong>${s.libelle}</strong> <span class="meta">(${s.distKm.toFixed(0)} km)</span></div>
+          <div class="meta">${s.commune} · ${s.departemen || '—'} · UIC ${s.code_uic}</div>
         `;
         row.addEventListener('click', () => {
           map.setView([s.lat, s.lon], 13);
@@ -483,29 +570,43 @@
       });
 
       els.countBadge.textContent = String(filtered.length);
-      if (bounds.length > 1) {
-        map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12 });
-      } else if (bounds.length === 1) {
-        map.setView(bounds[0], 12);
+
+      if (shouldFitBounds) {
+        if (bounds.length > 1) {
+          map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12 });
+        } else if (bounds.length === 1) {
+          map.setView(bounds[0], 11);
+        } else if (!isAll && radiusCircle) {
+          map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] });
+        }
+        shouldFitBounds = false;
       }
     }
 
     async function loadStations(forceRefresh = false) {
       savePrefs();
+      shouldFitBounds = true;
       els.sourceBadge.textContent = 'chargement...';
       els.sourceBadge.className = 'status-warn';
 
+      const whereVal = els.where.value.trim();
+      const maxPages = whereVal ? 3 : 8; // jusqu'à 800 gares si "Tout" sans filtre dept
+
       const result = await RailSpotterStations.fetchStations({
         datasetId: els.datasetId.value.trim(),
-        where: els.where.value.trim(),
+        where: whereVal,
         apiKey: els.apiKey.value.trim(),
-        limit: 100,
+        maxPages,
         forceRefresh
       });
 
-      currentStations = result.stations;
-      els.sourceBadge.textContent = result.error ? `${result.source} (${result.error})` : result.source;
-      els.sourceBadge.className = result.source === 'network' || result.source === 'cache' ? 'status-ok' : 'status-warn';
+      allStations = result.stations;
+      const totalInfo = result.totalCount ? ` / ${result.totalCount}` : '';
+      els.sourceBadge.textContent = result.error
+        ? `${result.source} (${result.error})`
+        : `${result.source} (${allStations.length}${totalInfo})`;
+      els.sourceBadge.className =
+        result.source === 'network' || result.source === 'cache' ? 'status-ok' : 'status-warn';
       renderStations();
     }
 
@@ -528,6 +629,35 @@
     els.filterVoyageurs.addEventListener('change', renderStations);
     els.filterFret.addEventListener('change', renderStations);
     els.search.addEventListener('input', renderStations);
+
+    els.radius.addEventListener('change', () => {
+      savePrefs();
+      shouldFitBounds = true;
+      renderStations();
+    });
+
+    els.clearWhereBtn.addEventListener('click', () => {
+      els.where.value = '';
+      els.radius.value = 'all';
+      savePrefs();
+      loadStations(false);
+    });
+
+    els.gpsBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          userCenter = {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            label: `GPS (${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)})`
+          };
+          shouldFitBounds = true;
+          renderStations();
+        },
+        () => {}
+      );
+    });
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
