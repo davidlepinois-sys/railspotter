@@ -134,6 +134,11 @@
         <span class="hidden sm:inline">PN</span>
         <span id="pnStatusBadge" class="hidden text-[10px] font-mono text-amber-300"></span>
       </button>
+      <button id="togglePsBtn" type="button" class="px-2 py-1.5 rounded-lg border theme-card text-[11px] font-medium flex items-center gap-1" title="Passages souterrains (par emprise selon le zoom)">
+        <i class="fa-solid fa-archway text-indigo-400"></i>
+        <span class="hidden sm:inline">PS</span>
+        <span id="psStatusBadge" class="hidden text-[10px] font-mono text-indigo-300"></span>
+      </button>
       <button id="locateBtn" type="button" class="px-2 py-1.5 rounded-lg border theme-card text-[11px] font-medium" title="Me géolocaliser">
         <i class="fa-solid fa-location-crosshairs text-sky-400"></i>
       </button>
@@ -432,9 +437,11 @@
     import { requestUserLocation, computePassageEta } from './railspotter-eta.js';
     import { loadPnAroundUser, loadPnInBounds } from './railspotter-pn.js';
     import { loadVmaxInBounds, findNearestVmax, getVmaxStyle } from './railspotter-vmax.js';
+    import { loadPsInBounds } from './railspotter-ps.js';
     window.RailSpotterEta = { requestUserLocation, computePassageEta };
     window.RailSpotterPn = { loadPnAroundUser, loadPnInBounds };
     window.RailSpotterVmax = { loadVmaxInBounds, findNearestVmax, getVmaxStyle };
+    window.RailSpotterPs = { loadPsInBounds };
   </script>
   <script>
     (function () {
@@ -517,6 +524,7 @@
         showFret: true,
         railVisible: true,
         pnVisible: false,
+        psVisible: false,
         basemap: 'street',
         theme: localStorage.getItem('railspotter_theme') || 'dark',
         odsDataset: localStorage.getItem('railspotter_ods_dataset') || '',
@@ -612,9 +620,15 @@
       const trainFocusLayer = L.layerGroup().addTo(map);
       const stationLayer = L.layerGroup().addTo(map);
       const spotLayer = L.layerGroup().addTo(map);
+
       const pnCanvasRenderer = L.canvas({ padding: 0.25 });
       const pnLayer = L.layerGroup().addTo(map);
       let pnRequestSeq = 0;
+
+      const psCanvasRenderer = L.canvas({ padding: 0.25 });
+      const psLayer = L.layerGroup().addTo(map);
+      let psRequestSeq = 0;
+
       let mapMoveTimer = null;
       let trainRadiusCircle = null;
       let userPosMarker = null;
@@ -1227,10 +1241,88 @@
         }
       }
 
+      function setPsBadge(text, visible = true) {
+        const badge = document.getElementById('psStatusBadge');
+        if (!badge) return;
+        badge.textContent = text || '';
+        badge.classList.toggle('hidden', !visible || !text);
+      }
+
+      async function refreshPsLayer(forceRefresh = false) {
+        const seq = ++psRequestSeq;
+        psLayer.clearLayers();
+        const btn = document.getElementById('togglePsBtn');
+        if (btn) {
+          btn.classList.toggle('border-indigo-500/60', state.psVisible);
+          btn.classList.toggle('bg-indigo-500/15', state.psVisible);
+        }
+        if (!state.psVisible) {
+          setPsBadge('', false);
+          return;
+        }
+
+        const zoom = map.getZoom();
+        const MIN_PS_ZOOM = 8;
+        if (zoom < MIN_PS_ZOOM) {
+          setPsBadge(`z≥${MIN_PS_ZOOM}`, true);
+          return;
+        }
+
+        const psApi = window.RailSpotterPs;
+        if (!psApi?.loadPsInBounds) return;
+
+        const b = map.getBounds().pad(0.08);
+        const maxPages = zoom >= 12 ? 8 : 4;
+        const radius = zoom >= 12 ? 5.5 : (zoom >= 10 ? 4.2 : 3.2);
+        setPsBadge('…', true);
+
+        try {
+          const { items, totalCount, truncated } = await psApi.loadPsInBounds({
+            bounds: {
+              south: b.getSouth(),
+              west: b.getWest(),
+              north: b.getNorth(),
+              east: b.getEast()
+            },
+            apikey: state.odsKey || '',
+            maxPages,
+            forceRefresh
+          });
+          if (seq !== psRequestSeq || !state.psVisible) return;
+
+          const drawn = items.slice(0, 1000);
+          drawn.forEach((ps) => {
+            const marker = L.circleMarker([ps.lat, ps.lng], {
+              renderer: psCanvasRenderer,
+              radius,
+              color: '#c7d2fe',
+              weight: zoom >= 11 ? 1.4 : 1,
+              fillColor: '#6366f1',
+              fillOpacity: 0.9
+            }).addTo(psLayer);
+            const spotLabel = String(ps.libelle || 'Passage souterrain').replace(/'/g, '').replace(/"/g, '');
+            marker.bindPopup(
+              `<strong>${ps.libelle}</strong>${ps.type ? ` · ${ps.type}` : ''}<br>` +
+              `${ps.commune ? `${ps.commune}<br>` : ''}` +
+              `${ps.codeLigne ? `Ligne ${ps.codeLigne}` : ''}${ps.pk ? ` · PK ${ps.pk}` : ''}<br>` +
+              `<button type="button" onclick="window.__rsCreateSpotFromPn(${ps.lat},${ps.lng},'${spotLabel}')" class="mt-1.5 px-2 py-1 rounded bg-indigo-500 text-white text-[11px] font-semibold">Créer un spot ici</button>`
+            );
+            marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); marker.openPopup(); });
+          });
+
+          const suffix = (truncated || totalCount > drawn.length) ? '+' : '';
+          setPsBadge(`${drawn.length}${suffix}`, true);
+        } catch (err) {
+          if (seq === psRequestSeq) setPsBadge('err', true);
+          console.warn('Passages souterrains indisponibles:', err);
+        }
+      }
+
       map.on('moveend', () => {
         clearTimeout(mapMoveTimer);
         mapMoveTimer = setTimeout(() => {
           if (state.pnVisible) refreshPnLayer(false);
+          if (state.psVisible) refreshPsLayer(false);
           refreshVmaxLayer(false);
         }, 220);
       });
@@ -1239,7 +1331,7 @@
         state.spots.unshift({
           id: 's_' + Date.now(),
           name: label || 'Passage à niveau',
-          note: 'Passage à niveau (SNCF OpenDataSoft)',
+          note: 'Repère ferroviaire (SNCF OpenDataSoft)',
           lat,
           lng
         });
@@ -1250,6 +1342,10 @@
       document.getElementById('togglePnBtn')?.addEventListener('click', () => {
         state.pnVisible = !state.pnVisible;
         refreshPnLayer(false);
+      });
+      document.getElementById('togglePsBtn')?.addEventListener('click', () => {
+        state.psVisible = !state.psVisible;
+        refreshPsLayer(false);
       });
       document.getElementById('themeSelect').addEventListener('change', (e) => {
         document.body.setAttribute('data-theme', e.target.value);
@@ -1333,6 +1429,8 @@
         document.getElementById('settingsModal').classList.add('hidden');
         loadOdsStations(true);
         refreshVmaxLayer(true);
+        if (state.pnVisible) refreshPnLayer(true);
+        if (state.psVisible) refreshPsLayer(true);
         startRadarLoop();
       });
 
