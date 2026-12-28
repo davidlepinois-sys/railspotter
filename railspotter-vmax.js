@@ -23,6 +23,59 @@ export function normalizeVmaxRecord(r, idx = 0) {
   };
 }
 
+export function getVmaxStyle(vmaxKmh) {
+  const v = Number(vmaxKmh);
+
+  if (!Number.isFinite(v) || v <= 0) {
+    return {
+      bucket: 'unknown',
+      label: 'N/C',
+      color: '#94a3b8',
+      weight: 2.5,
+      opacity: 0.45,
+      dashArray: '4 4'
+    };
+  }
+  if (v <= 160) {
+    return {
+      bucket: 'lte-160',
+      label: '≤ 160 km/h',
+      color: '#10b981',
+      weight: 3,
+      opacity: 0.72,
+      dashArray: null
+    };
+  }
+  if (v <= 220) {
+    return {
+      bucket: 'lte-220',
+      label: '≤ 220 km/h',
+      color: '#0284c7',
+      weight: 3.5,
+      opacity: 0.78,
+      dashArray: null
+    };
+  }
+  if (v >= 300) {
+    return {
+      bucket: 'gte-300',
+      label: '≥ 300 km/h',
+      color: '#db2777',
+      weight: 4.5,
+      opacity: 0.9,
+      dashArray: null
+    };
+  }
+  return {
+    bucket: '221-299',
+    label: '221–299 km/h',
+    color: '#f59e0b',
+    weight: 4,
+    opacity: 0.82,
+    dashArray: null
+  };
+}
+
 function quantizeBounds(bounds) {
   const step = 0.05;
   const q = (v) => (Math.round(Number(v) / step) * step).toFixed(2);
@@ -112,5 +165,5 @@ export function findNearestVmax(items, lat, lng, codeLigne = '') {
       }
     }
   }
-  return bestDist2 < 0.02 ? best : null; // ~2 km max
+  return bestDist2 < 0.02 ? best : null;
 }
