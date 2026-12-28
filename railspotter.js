@@ -782,10 +782,14 @@
       });
       if (seq !== pnRequestSeq || !state.pnVisible) return;
 
-      const renderer = L.canvas({ pane: 'pnPane', padding: 0.25 });
+      const renderer = L.svg({ pane: 'pnPane' });
       const drawn = items.slice(0, 1200);
       drawn.forEach((pn) => {
-        const marker = L.circleMarker([pn.lat, pn.lng], {
+        const lat = Number(pn.lat);
+        const lng = Number(pn.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+        const marker = L.circleMarker([lat, lng], {
           pane: 'pnPane',
           renderer,
           interactive: true,
@@ -802,7 +806,7 @@
           `<strong>${displayLabel}</strong> · ${displayClass}<br>` +
           `${pn.commune}<br>` +
           `Ligne ${pn.codeLigne} · PK ${pn.pk} · ${pn.obstacle}<br>` +
-          `<button type="button" onclick="window.__rsCreateSpotFromPn(${pn.lat},${pn.lng},'${spotLabel}')" class="mt-1.5 px-2 py-1 rounded bg-amber-500 text-slate-950 text-[11px] font-semibold">Créer un spot ici</button>`
+          `<button type="button" onclick="window.__rsCreateSpotFromPn(${lat},${lng},'${spotLabel}')" class="mt-1.5 px-2 py-1 rounded bg-amber-500 text-slate-950 text-[11px] font-semibold">Créer un spot ici</button>`
         );
         const tipParts = [
           displayLabel,
@@ -814,10 +818,9 @@
           pane: 'tooltipPane',
           direction: 'top',
           offset: [0, -6],
+          sticky: true,
           opacity: 0.92
         });
-        marker.on('mouseover', () => marker.openTooltip());
-        marker.on('mouseout', () => marker.closeTooltip());
         marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); marker.closeTooltip(); marker.openPopup(); });
       });
 
@@ -881,10 +884,14 @@
       });
       if (seq !== psRequestSeq || !state.psVisible) return;
 
-      const renderer = L.canvas({ pane: 'psPane', padding: 0.25 });
+      const renderer = L.svg({ pane: 'psPane' });
       const drawn = items.slice(0, 1000);
       drawn.forEach((ps) => {
-        const marker = L.circleMarker([ps.lat, ps.lng], {
+        const lat = Number(ps.lat);
+        const lng = Number(ps.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+        const marker = L.circleMarker([lat, lng], {
           pane: 'psPane',
           renderer,
           interactive: true,
@@ -899,7 +906,7 @@
           `<strong>${ps.libelle}</strong>${ps.type ? ` · ${ps.type}` : ''}<br>` +
           `${ps.commune ? `${ps.commune}<br>` : ''}` +
           `${ps.codeLigne ? `Ligne ${ps.codeLigne}` : ''}${ps.pk ? ` · PK ${ps.pk}` : ''}<br>` +
-          `<button type="button" onclick="window.__rsCreateSpotFromPn(${ps.lat},${ps.lng},'${spotLabel}')" class="mt-1.5 px-2 py-1 rounded bg-indigo-500 text-white text-[11px] font-semibold">Créer un spot ici</button>`
+          `<button type="button" onclick="window.__rsCreateSpotFromPn(${lat},${lng},'${spotLabel}')" class="mt-1.5 px-2 py-1 rounded bg-indigo-500 text-white text-[11px] font-semibold">Créer un spot ici</button>`
         );
         const tipParts = [
           ps.libelle,
@@ -911,10 +918,9 @@
           pane: 'tooltipPane',
           direction: 'top',
           offset: [0, -6],
+          sticky: true,
           opacity: 0.92
         });
-        marker.on('mouseover', () => marker.openTooltip());
-        marker.on('mouseout', () => marker.closeTooltip());
         marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); marker.closeTooltip(); marker.openPopup(); });
       });
 
