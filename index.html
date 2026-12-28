@@ -74,6 +74,25 @@
     .train-badge {
       width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
       border: 2px solid #ffffff; box-shadow: 0 3px 10px rgba(0,0,0,0.55); color: #fff; font-size: 13px; cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .train-badge-selected {
+      width: 40px; height: 40px; font-size: 15px;
+      border: 3px solid #fef08a;
+      box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.45), 0 6px 18px rgba(0, 0, 0, 0.75);
+      transform: scale(1.08);
+      z-index: 500;
+    }
+    @keyframes rsPulseRing {
+      0% { transform: scale(0.75); opacity: 0.95; }
+      100% { transform: scale(1.85); opacity: 0; }
+    }
+    .train-focus-ring {
+      width: 64px; height: 64px; border-radius: 9999px;
+      border: 3px solid #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+      animation: rsPulseRing 1.6s ease-out infinite;
+      pointer-events: none;
     }
     .leaflet-popup-content-wrapper { background-color: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 0.75rem; }
     .leaflet-popup-tip { background-color: var(--bg-panel); }
@@ -548,7 +567,7 @@
         const exact = rows.find(r => {
           const ro = norm(r.origine), rd = norm(r.destination);
           return ((ro.includes(o) || o.includes(ro)) && (rd.includes(d) || d.includes(rd)))
-              || ((ro.includes(d) || d.includes(ro)) && (rd.includes(o) || o.includes(rd)));
+              || ((ro.includes(d) || d.includes(ro)) && (rd.includes(o) || d.includes(rd)));
         });
         if (exact) return { ...exact, estimated: false };
 
@@ -573,6 +592,7 @@
       const openRailway = L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', { pane: 'railPane', maxZoom: 19, opacity: 0.85 }).addTo(map);
 
       const trainLayer = L.layerGroup().addTo(map);
+      const trainFocusLayer = L.layerGroup().addTo(map);
       const stationLayer = L.layerGroup().addTo(map);
       const spotLayer = L.layerGroup().addTo(map);
       const pnCanvasRenderer = L.canvas({ padding: 0.25 });
@@ -735,7 +755,11 @@
           const p = computeTrainPassage(t);
           const arrow = p.trend === 'approaching' ? '↗' : (p.trend === 'leaving' ? '↘' : '•');
           const etaTxt = p.etaMin === 0 ? 'Imminent' : `~${p.etaMin} min (${p.etaClock}) ${arrow}`;
-          return `<button type="button" onclick="window.__rsSelect('${t.id}')" class="w-full text-left p-2.5 rounded-xl border theme-card text-xs space-y-1 hover:border-sky-500/50 transition">
+          const isSelected = state.selectedTrainId === t.id;
+          const cardCls = isSelected
+            ? 'border-sky-400 bg-sky-500/15 ring-1 ring-sky-400/70'
+            : 'theme-card hover:border-sky-500/50';
+          return `<button type="button" onclick="window.__rsSelect('${t.id}')" class="w-full text-left p-2.5 rounded-xl border ${cardCls} text-xs space-y-1 transition">
             <div class="flex justify-between items-center">
               <span><i class="fa-solid ${cfg.icon} mr-2" style="color:${cfg.color}"></i><strong>${t.name}</strong></span>
               <span class="font-mono text-sky-400">${t.dist.toFixed(1)} km</span>
@@ -748,10 +772,40 @@
         }).join('') : '<div class="text-xs theme-muted p-3 text-center">Aucun train visible pour ce filtre.</div>';
 
         trainLayer.clearLayers();
+        trainFocusLayer.clearLayers();
         items.forEach(t => {
           const cfg = TRAIN_TYPES[t.type] || TRAIN_TYPES.IC;
+          const isSelected = state.selectedTrainId === t.id;
+          if (isSelected) {
+            L.marker([t.lat, t.lng], {
+              interactive: false,
+              icon: L.divIcon({
+                className: '',
+                html: '<div class="train-focus-ring"></div>',
+                iconSize: [64, 64],
+                iconAnchor: [32, 32]
+              })
+            }).addTo(trainFocusLayer);
+            L.circle([t.lat, t.lng], {
+              radius: 3500,
+              color: '#38bdf8',
+              weight: 2,
+              dashArray: '6 5',
+              fillColor: '#38bdf8',
+              fillOpacity: 0.12,
+              interactive: false
+            }).addTo(trainFocusLayer);
+          }
+          const size = isSelected ? 40 : 32;
+          const badgeCls = isSelected ? 'train-badge train-badge-selected' : 'train-badge';
           const marker = L.marker([t.lat, t.lng], {
-            icon: L.divIcon({ className: '', html: `<div class="train-badge" style="background:${cfg.color}"><i class="fa-solid ${cfg.icon}"></i></div>`, iconSize: [32, 32], iconAnchor: [16, 16] })
+            zIndexOffset: isSelected ? 1000 : 0,
+            icon: L.divIcon({
+              className: '',
+              html: `<div class="${badgeCls}" style="background:${cfg.color}"><i class="fa-solid ${cfg.icon}"></i></div>`,
+              iconSize: [size, size],
+              iconAnchor: [size / 2, size / 2]
+            })
           }).addTo(trainLayer);
           marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); window.__rsSelect(t.id); });
         });
@@ -877,6 +931,7 @@
         const t = state.trains.find(x => x.id === id);
         if (!t) return;
         state.selectedTrainId = id;
+        renderTrains();
         setSidebar(false);
         const cfg = TRAIN_TYPES[t.type] || TRAIN_TYPES.IC;
         const dist = haversineKm(state.userPos[0], state.userPos[1], t.lat, t.lng);
@@ -1127,7 +1182,12 @@
       document.getElementById('closeBoardBtn').addEventListener('click', () => document.getElementById('stationBoardModal').classList.add('hidden'));
       document.getElementById('boardTypeFilter').addEventListener('change', renderStationBoard);
 
-      document.getElementById('closeDetailBtn').addEventListener('click', () => { state.selectedTrainId = null; document.getElementById('trainDetailCard').classList.add('hidden'); });
+      document.getElementById('closeDetailBtn').addEventListener('click', () => {
+        state.selectedTrainId = null;
+        trainFocusLayer.clearLayers();
+        renderTrains();
+        document.getElementById('trainDetailCard').classList.add('hidden');
+      });
       document.getElementById('saveSpotFromTrainBtn').addEventListener('click', () => {
         const t = state.trains.find(x => x.id === state.selectedTrainId);
         if (!t) return;
