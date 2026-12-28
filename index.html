@@ -1230,6 +1230,17 @@
               `Ligne ${pn.codeLigne} · PK ${pn.pk} · ${pn.obstacle}<br>` +
               `<button type="button" onclick="window.__rsCreateSpotFromPn(${pn.lat},${pn.lng},'${spotLabel}')" class="mt-1.5 px-2 py-1 rounded bg-amber-500 text-slate-950 text-[11px] font-semibold">Créer un spot ici</button>`
             );
+            const tipParts = [
+              displayLabel,
+              pn.commune ? pn.commune : '',
+              pn.codeLigne ? `L.${pn.codeLigne}` : '',
+              pn.pk ? `PK ${pn.pk}` : ''
+            ].filter(Boolean);
+            marker.bindTooltip(tipParts.join(' · '), {
+              direction: 'top',
+              offset: [0, -6],
+              opacity: 0.92
+            });
             marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); marker.openPopup(); });
           });
 
@@ -1307,6 +1318,17 @@
               `${ps.codeLigne ? `Ligne ${ps.codeLigne}` : ''}${ps.pk ? ` · PK ${ps.pk}` : ''}<br>` +
               `<button type="button" onclick="window.__rsCreateSpotFromPn(${ps.lat},${ps.lng},'${spotLabel}')" class="mt-1.5 px-2 py-1 rounded bg-indigo-500 text-white text-[11px] font-semibold">Créer un spot ici</button>`
             );
+            const tipParts = [
+              ps.libelle,
+              ps.type ? ps.type : '',
+              ps.commune ? ps.commune : '',
+              ps.codeLigne ? `L.${ps.codeLigne}` : ''
+            ].filter(Boolean);
+            marker.bindTooltip(tipParts.join(' · '), {
+              direction: 'top',
+              offset: [0, -6],
+              opacity: 0.92
+            });
             marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); marker.openPopup(); });
           });
 
