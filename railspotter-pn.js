@@ -59,7 +59,13 @@ function quantizeBounds(bounds) {
     key: `${q(bounds.south)}_${q(bounds.west)}_${q(bounds.north)}_${q(bounds.east)}`
   };
 }
-
+function buildBboxWhereClause(qb) {
+  const s = qb.south.toFixed(5);
+  const w = qb.west.toFixed(5);
+  const n = qb.north.toFixed(5);
+  const e = qb.east.toFixed(5);
+  return `in_bbox(geo_point_2d, ${s}, ${w}, ${n}, ${e})`;
+}
 export async function loadPnInBounds({
   bounds,
   baseOrigin = 'https://data.sncf.com',
@@ -70,7 +76,7 @@ export async function loadPnInBounds({
 } = {}) {
   if (!bounds) return { items: [], totalCount: 0, truncated: false, source: 'empty' };
   const qb = quantizeBounds(bounds);
-  const cacheKey = `railspotter_pn_bbox_${datasetId}_${qb.key}`;
+  const cacheKey = \`railspotter_pn_bbox_${datasetId}_${qb.key}`;
 
   if (!forceRefresh) {
     try {
