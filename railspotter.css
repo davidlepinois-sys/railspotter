@@ -1,0 +1,83 @@
+:root, [data-theme="dark"] {
+  --bg-app: #0f172a;
+  --bg-panel: #1e293b;
+  --bg-card: #0f172a;
+  --border-color: #334155;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent-hover: #0ea5e9;
+}
+
+[data-theme="light"] {
+  --bg-app: #f1f5f9;
+  --bg-panel: #ffffff;
+  --bg-card: #f8fafc;
+  --border-color: #cbd5e1;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --accent: #0284c7;
+  --accent-hover: #0369a1;
+}
+
+[data-theme="retro"] {
+  --bg-app: #1c1917;
+  --bg-panel: #292524;
+  --bg-card: #1c1917;
+  --border-color: #57534e;
+  --text-main: #fef3c7;
+  --text-muted: #d6d3d1;
+  --accent: #f59e0b;
+  --accent-hover: #d97706;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  font-family: 'Inter', sans-serif;
+}
+
+.theme-panel { background-color: var(--bg-panel); border-color: var(--border-color); color: var(--text-main); }
+.theme-card { background-color: var(--bg-card); border-color: var(--border-color); }
+.theme-muted { color: var(--text-muted); }
+.theme-accent { background-color: var(--accent); color: #0f172a; }
+.theme-accent:hover { background-color: var(--accent-hover); }
+
+#map { height: 100%; width: 100%; min-height: 240px; z-index: 10; background-color: var(--bg-app); }
+.night-map-tiles { filter: invert(100%) hue-rotate(180deg) brightness(0.95) contrast(0.9); }
+
+.train-badge {
+  width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  border: 2px solid #ffffff; box-shadow: 0 3px 10px rgba(0,0,0,0.55); color: #fff; font-size: 13px; cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.train-badge-selected {
+  width: 40px; height: 40px; font-size: 15px;
+  border: 3px solid #fef08a;
+  box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.45), 0 6px 18px rgba(0, 0, 0, 0.75);
+  transform: scale(1.08);
+  z-index: 500;
+}
+
+@keyframes rsPulseRing {
+  0% { transform: scale(0.75); opacity: 0.95; }
+  100% { transform: scale(1.85); opacity: 0; }
+}
+
+.train-focus-ring {
+  width: 64px; height: 64px; border-radius: 9999px;
+  border: 3px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+  animation: rsPulseRing 1.6s ease-out infinite;
+  pointer-events: none;
+}
+
+.leaflet-popup-content-wrapper { background-color: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 0.75rem; }
+.leaflet-popup-tip { background-color: var(--bg-panel); }
+.map-spot-mode #map { cursor: crosshair !important; }
