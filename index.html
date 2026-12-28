@@ -125,7 +125,7 @@
         <option value="gray">Gris</option>
         <option value="satellite">Sat</option>
       </select>
-      <button id="toggleRailBtn" type="button" class="px-2 py-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 text-[11px] font-medium flex items-center gap-1" title="OpenRailwayMap">
+      <button id="toggleRailBtn" type="button" class="px-2 py-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 text-[11px] font-medium flex items-center gap-1" title="OpenRailwayMap & Vmax">
         <i class="fa-solid fa-route text-amber-400"></i>
         <span class="hidden sm:inline">OpenRailwayMap</span>
       </button>
@@ -252,6 +252,14 @@
     <main class="flex-1 relative h-full w-full min-w-0">
       <div id="map"></div>
 
+      <div id="vmaxLegend" class="hidden fixed md:absolute bottom-3 left-3 z-[430] theme-panel border rounded-xl px-2.5 py-1.5 text-[10px] flex flex-wrap items-center gap-2.5 shadow-lg pointer-events-none">
+        <span class="font-semibold theme-muted">Vmax :</span>
+        <span class="inline-flex items-center gap-1"><i class="w-3 h-1 rounded bg-[#10b981] inline-block"></i>≤ 160</span>
+        <span class="inline-flex items-center gap-1"><i class="w-3 h-1 rounded bg-[#0284c7] inline-block"></i>≤ 220</span>
+        <span class="inline-flex items-center gap-1"><i class="w-3 h-1.5 rounded bg-[#f59e0b] inline-block"></i>221–299</span>
+        <span class="inline-flex items-center gap-1"><i class="w-3 h-2 rounded bg-[#db2777] inline-block"></i>≥ 300</span>
+      </div>
+
       <div id="spotModeBanner" class="hidden fixed md:absolute top-16 md:top-3 left-1/2 -translate-x-1/2 z-[960] px-4 py-2 rounded-full bg-amber-500 text-slate-950 font-bold text-xs shadow-lg flex items-center gap-2">
         Cliquez sur la carte pour placer votre spot
         <button id="cancelPickSpotBtn" type="button" class="ml-1 px-2 py-0.5 rounded-full bg-slate-950/20">Annuler</button>
@@ -303,6 +311,7 @@
           </div>
 
           <div class="p-2.5 rounded-lg border theme-card space-y-1 text-[11px]">
+            <div class="flex justify-between"><span class="theme-muted">Vmax ligne :</span><strong id="detailLineVmax" class="font-mono text-emerald-400">--</strong></div>
             <div class="flex justify-between"><span class="theme-muted">Prochain arrêt :</span><strong id="detailNextStop">--</strong></div>
             <div class="flex justify-between"><span class="theme-muted">Passage estimé :</span><span id="detailEta" class="font-mono text-amber-400">--:--</span></div>
             <div class="flex justify-between"><span class="theme-muted">Passage devant moi :</span><span id="detailPassageEta" class="font-mono text-sky-400">--</span></div>
@@ -313,7 +322,6 @@
             Chargement du résumé technique...
           </p>
 
-          <!-- Bloc comparatif empreinte carbone -->
           <div id="detailCarbonBox" class="hidden p-2.5 rounded-lg border theme-card space-y-1.5 text-[11px]">
             <div class="flex items-center justify-between font-semibold gap-2">
               <span><i class="fa-solid fa-leaf text-emerald-400 mr-1"></i>Impact CO2 (simulation)</span>
@@ -399,7 +407,7 @@
         <h3 class="font-bold text-sm">Référentiel Gares, Carbone &amp; API</h3>
         <button id="closeSettingsBtn" type="button"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <p class="theme-muted text-[11px]">Configurez OpenDataSoft (gares), l'URL de votre Worker live et l'import JSON (119 lignes) de l'empreinte carbone.</p>
+      <p class="theme-muted text-[11px]">Configurez OpenDataSoft (gares), l'URL de votre Worker live et l'import JSON de l'empreinte carbone.</p>
       <input id="odsDatasetInput" type="text" placeholder="dataset_id OpenDataSoft gares (optionnel)" class="w-full px-3 py-2 rounded-xl border theme-card font-mono" />
       <input id="odsApiKeyInput" type="password" placeholder="apikey OpenDataSoft (optionnel)" class="w-full px-3 py-2 rounded-xl border theme-card font-mono" />
       <input id="liveUrlInput" type="url" placeholder="URL Worker live (ex: https://.../api/trains)" class="w-full px-3 py-2 rounded-xl border theme-card font-mono" />
@@ -423,8 +431,10 @@
   <script type="module">
     import { requestUserLocation, computePassageEta } from './railspotter-eta.js';
     import { loadPnAroundUser, loadPnInBounds } from './railspotter-pn.js';
+    import { loadVmaxInBounds, findNearestVmax, getVmaxStyle } from './railspotter-vmax.js';
     window.RailSpotterEta = { requestUserLocation, computePassageEta };
     window.RailSpotterPn = { loadPnAroundUser, loadPnInBounds };
+    window.RailSpotterVmax = { loadVmaxInBounds, findNearestVmax, getVmaxStyle };
   </script>
   <script>
     (function () {
@@ -582,6 +592,8 @@
       L.control.zoom({ position: 'topright' }).addTo(map);
       map.createPane('railPane');
       map.getPane('railPane').style.zIndex = 350;
+      map.createPane('vmaxPane');
+      map.getPane('vmaxPane').style.zIndex = 360;
 
       const basemaps = {
         street: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
@@ -591,6 +603,11 @@
       let currentBase = basemaps.street.addTo(map);
       const openRailway = L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', { pane: 'railPane', maxZoom: 19, opacity: 0.85 }).addTo(map);
 
+      const vmaxCanvasRenderer = L.canvas({ padding: 0.25 });
+      const vmaxLayer = L.layerGroup().addTo(map);
+      let lastVmaxItems = [];
+      let vmaxRequestSeq = 0;
+
       const trainLayer = L.layerGroup().addTo(map);
       const trainFocusLayer = L.layerGroup().addTo(map);
       const stationLayer = L.layerGroup().addTo(map);
@@ -598,7 +615,7 @@
       const pnCanvasRenderer = L.canvas({ padding: 0.25 });
       const pnLayer = L.layerGroup().addTo(map);
       let pnRequestSeq = 0;
-      let pnMoveTimer = null;
+      let mapMoveTimer = null;
       let trainRadiusCircle = null;
       let userPosMarker = null;
 
@@ -811,6 +828,52 @@
         });
       }
 
+      async function refreshVmaxLayer(forceRefresh = false) {
+        const seq = ++vmaxRequestSeq;
+        vmaxLayer.clearLayers();
+        const showVmax = state.railVisible && map.getZoom() >= 9;
+        document.getElementById('vmaxLegend')?.classList.toggle('hidden', !showVmax);
+        if (!showVmax || !window.RailSpotterVmax?.loadVmaxInBounds) return;
+
+        const b = map.getBounds().pad(0.08);
+        try {
+          const items = await window.RailSpotterVmax.loadVmaxInBounds({
+            bounds: { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() },
+            apikey: state.odsKey || '',
+            forceRefresh
+          });
+          if (seq !== vmaxRequestSeq || !state.railVisible || map.getZoom() < 9) return;
+          lastVmaxItems = items;
+
+          items.forEach((seg) => {
+            if (!seg.geometry) return;
+            const st = window.RailSpotterVmax.getVmaxStyle(seg.vmaxKmh);
+            const baseStyle = {
+              color: st.color,
+              weight: st.weight,
+              opacity: st.opacity,
+              dashArray: st.dashArray
+            };
+            const layer = L.geoJSON(seg.geometry, {
+              pane: 'vmaxPane',
+              renderer: vmaxCanvasRenderer,
+              style: baseStyle
+            });
+            layer.on('mouseover', () => layer.setStyle({ weight: st.weight + 2, opacity: 1 }));
+            layer.on('mouseout', () => layer.setStyle(baseStyle));
+            const txt = [
+              seg.vmaxKmh != null ? `Vmax : ${seg.vmaxKmh} km/h` : 'Vmax : n/c',
+              seg.codeLigne ? `Ligne ${seg.codeLigne}` : '',
+              (seg.pkDebut || seg.pkFin) ? `PK ${seg.pkDebut} → ${seg.pkFin}` : ''
+            ].filter(Boolean).join(' · ');
+            layer.bindTooltip(txt, { sticky: true, direction: 'top' });
+            layer.addTo(vmaxLayer);
+          });
+        } catch (err) {
+          console.warn('Vmax indisponible:', err);
+        }
+      }
+
       function saveSpots() { localStorage.setItem('railspotter_spots', JSON.stringify(state.spots)); }
 
       function renderSpots() {
@@ -949,6 +1012,17 @@
         const delayEl = document.getElementById('detailDelay');
         delayEl.textContent = t.delayMin > 0 ? `+${t.delayMin} min` : "À l'heure";
         delayEl.className = `font-bold ${t.delayMin > 0 ? 'text-amber-400' : 'text-emerald-400'}`;
+
+        const vmaxMatch = window.RailSpotterVmax?.findNearestVmax(lastVmaxItems, t.lat, t.lng, t.codeLigne);
+        const vmaxEl = document.getElementById('detailLineVmax');
+        if (vmaxEl) {
+          const st = window.RailSpotterVmax?.getVmaxStyle(vmaxMatch?.vmaxKmh);
+          vmaxEl.style.color = st?.color || '#94a3b8';
+          vmaxEl.textContent = vmaxMatch?.vmaxKmh != null
+            ? `${vmaxMatch.vmaxKmh} km/h${vmaxMatch.codeLigne ? ` (L.${vmaxMatch.codeLigne})` : ''}`
+            : 'N/C (zoom ≥ 9)';
+        }
+
         document.getElementById('detailNextStop').textContent = t.nextStop;
         document.getElementById('detailEta').textContent = eta;
         const passage = computeTrainPassage(t);
@@ -1071,6 +1145,7 @@
       document.getElementById('toggleRailBtn').addEventListener('click', () => {
         state.railVisible = !state.railVisible;
         if (state.railVisible) { openRailway.addTo(map); openRailway.bringToFront(); } else map.removeLayer(openRailway);
+        refreshVmaxLayer(false);
       });
 
       function setPnBadge(text, visible = true) {
@@ -1153,9 +1228,11 @@
       }
 
       map.on('moveend', () => {
-        if (!state.pnVisible) return;
-        clearTimeout(pnMoveTimer);
-        pnMoveTimer = setTimeout(() => refreshPnLayer(false), 220);
+        clearTimeout(mapMoveTimer);
+        mapMoveTimer = setTimeout(() => {
+          if (state.pnVisible) refreshPnLayer(false);
+          refreshVmaxLayer(false);
+        }, 220);
       });
 
       window.__rsCreateSpotFromPn = (lat, lng, label) => {
@@ -1255,6 +1332,7 @@
         else localStorage.removeItem('railspotter_live_url');
         document.getElementById('settingsModal').classList.add('hidden');
         loadOdsStations(true);
+        refreshVmaxLayer(true);
         startRadarLoop();
       });
 
@@ -1284,6 +1362,7 @@
               type: TRAIN_TYPES[item.type] ? item.type : 'IC',
               operator: item.operator || 'Flux Live',
               locoModel: item.locoModel || 'Matériel inconnu',
+              codeLigne: item.codeLigne ? String(item.codeLigne) : (prev?.codeLigne || ''),
               wikiQuery: item.wikiQuery || item.locoModel || 'Train',
               wikiFallbackQuery: item.wikiFallbackQuery || '',
               segmentFrom: item.segmentFrom || null,
@@ -1335,6 +1414,7 @@
       renderSpots();
       renderTrains();
       loadOdsStations(false);
+      refreshVmaxLayer(false);
       startRadarLoop();
       setTimeout(() => map.invalidateSize(), 300);
     })();
