@@ -156,6 +156,10 @@
   map.getPane('railPane').style.zIndex = 350;
   map.createPane('vmaxPane');
   map.getPane('vmaxPane').style.zIndex = 360;
+  map.createPane('pnPane');
+  map.getPane('pnPane').style.zIndex = 410;
+  map.createPane('psPane');
+  map.getPane('psPane').style.zIndex = 420;
 
   const basemaps = {
     street: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
@@ -165,7 +169,7 @@
   let currentBase = basemaps.street.addTo(map);
   const openRailway = L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', { pane: 'railPane', maxZoom: 19, opacity: 0.85 }).addTo(map);
 
-  const vmaxCanvasRenderer = L.canvas({ padding: 0.25 });
+  const vmaxCanvasRenderer = L.canvas({ pane: 'vmaxPane', padding: 0.25 });
   const vmaxLayer = L.layerGroup().addTo(map);
   let lastVmaxItems = [];
   let vmaxRequestSeq = 0;
@@ -175,17 +179,27 @@
   const stationLayer = L.layerGroup().addTo(map);
   const spotLayer = L.layerGroup().addTo(map);
 
-  const pnCanvasRenderer = L.canvas({ padding: 0.25 });
+  const pnCanvasRenderer = L.canvas({ pane: 'pnPane', padding: 0.25 });
   const pnLayer = L.layerGroup().addTo(map);
   let pnRequestSeq = 0;
 
-  const psCanvasRenderer = L.canvas({ padding: 0.25 });
+  const psCanvasRenderer = L.canvas({ pane: 'psPane', padding: 0.25 });
   const psLayer = L.layerGroup().addTo(map);
   let psRequestSeq = 0;
 
   let mapMoveTimer = null;
   let trainRadiusCircle = null;
   let userPosMarker = null;
+
+  function syncLayerStacking() {
+    const pnPane = map.getPane('pnPane');
+    const psPane = map.getPane('psPane');
+    if (pnPane) pnPane.style.pointerEvents = state.pnVisible ? 'auto' : 'none';
+    if (psPane) psPane.style.pointerEvents = state.psVisible ? 'auto' : 'none';
+    if (state.psVisible) {
+      psLayer.eachLayer(l => l.bringToFront?.());
+    }
+  }
 
   function updateUserPosMarker() {
     const [lat, lng] = state.userPos;
@@ -726,6 +740,7 @@
   async function refreshPnLayer(forceRefresh = false) {
     const seq = ++pnRequestSeq;
     pnLayer.clearLayers();
+    syncLayerStacking();
     const btn = document.getElementById('togglePnBtn');
     if (btn) {
       btn.classList.toggle('border-amber-500/60', state.pnVisible);
@@ -768,7 +783,9 @@
       const drawn = items.slice(0, 1200);
       drawn.forEach((pn) => {
         const marker = L.circleMarker([pn.lat, pn.lng], {
+          pane: 'pnPane',
           renderer: pnCanvasRenderer,
+          interactive: true,
           radius,
           color: '#fef08a',
           weight: zoom >= 11 ? 1.4 : 1,
@@ -791,6 +808,7 @@
           pn.pk ? `PK ${pn.pk}` : ''
         ].filter(Boolean);
         marker.bindTooltip(tipParts.join(' · '), {
+          pane: 'tooltipPane',
           direction: 'top',
           offset: [0, -6],
           opacity: 0.92
@@ -798,6 +816,7 @@
         marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); marker.openPopup(); });
       });
 
+      syncLayerStacking();
       const suffix = (truncated || totalCount > drawn.length) ? '+' : '';
       setPnBadge(`${drawn.length}${suffix}`, true);
     } catch (err) {
@@ -816,6 +835,7 @@
   async function refreshPsLayer(forceRefresh = false) {
     const seq = ++psRequestSeq;
     psLayer.clearLayers();
+    syncLayerStacking();
     const btn = document.getElementById('togglePsBtn');
     if (btn) {
       btn.classList.toggle('border-indigo-500/60', state.psVisible);
@@ -858,7 +878,9 @@
       const drawn = items.slice(0, 1000);
       drawn.forEach((ps) => {
         const marker = L.circleMarker([ps.lat, ps.lng], {
+          pane: 'psPane',
           renderer: psCanvasRenderer,
+          interactive: true,
           radius,
           color: '#c7d2fe',
           weight: zoom >= 11 ? 1.4 : 1,
@@ -879,6 +901,7 @@
           ps.codeLigne ? `L.${ps.codeLigne}` : ''
         ].filter(Boolean);
         marker.bindTooltip(tipParts.join(' · '), {
+          pane: 'tooltipPane',
           direction: 'top',
           offset: [0, -6],
           opacity: 0.92
@@ -886,6 +909,7 @@
         marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); marker.openPopup(); });
       });
 
+      syncLayerStacking();
       const suffix = (truncated || totalCount > drawn.length) ? '+' : '';
       setPsBadge(`${drawn.length}${suffix}`, true);
     } catch (err) {
@@ -897,9 +921,9 @@
   map.on('moveend', () => {
     clearTimeout(mapMoveTimer);
     mapMoveTimer = setTimeout(() => {
-      if (state.pnVisible) refreshPnLayer(false);
-      if (state.psVisible) refreshPsLayer(false);
-      refreshVmaxLayer(false);
+      if (state.pnVisible) refreshPnLayer(false).catch(() => {});
+      if (state.psVisible) refreshPsLayer(false).catch(() => {});
+      refreshVmaxLayer(false).catch(() => {});
     }, 220);
   });
 
@@ -917,11 +941,13 @@
 
   document.getElementById('togglePnBtn')?.addEventListener('click', () => {
     state.pnVisible = !state.pnVisible;
-    refreshPnLayer(false);
+    syncLayerStacking();
+    refreshPnLayer(false).catch(() => {});
   });
   document.getElementById('togglePsBtn')?.addEventListener('click', () => {
     state.psVisible = !state.psVisible;
-    refreshPsLayer(false);
+    syncLayerStacking();
+    refreshPsLayer(false).catch(() => {});
   });
   document.getElementById('themeSelect').addEventListener('change', (e) => {
     document.body.setAttribute('data-theme', e.target.value);
@@ -1086,6 +1112,7 @@
     document.body.setAttribute('data-theme', state.theme);
     const themeSel = document.getElementById('themeSelect');
     if (themeSel) themeSel.value = state.theme;
+    syncLayerStacking();
     currentBase.once('load', applyMapFilter);
     updateCarbonStatusLabel();
     updateTrainCircle();
