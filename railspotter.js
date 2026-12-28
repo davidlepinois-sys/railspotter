@@ -179,11 +179,9 @@
   const stationLayer = L.layerGroup().addTo(map);
   const spotLayer = L.layerGroup().addTo(map);
 
-  const pnCanvasRenderer = L.canvas({ pane: 'pnPane', padding: 0.25 });
   const pnLayer = L.layerGroup().addTo(map);
   let pnRequestSeq = 0;
 
-  const psCanvasRenderer = L.canvas({ pane: 'psPane', padding: 0.25 });
   const psLayer = L.layerGroup().addTo(map);
   let psRequestSeq = 0;
 
@@ -196,9 +194,12 @@
     const psPane = map.getPane('psPane');
     if (pnPane) pnPane.style.pointerEvents = state.pnVisible ? 'auto' : 'none';
     if (psPane) psPane.style.pointerEvents = state.psVisible ? 'auto' : 'none';
-    if (state.psVisible) {
-      psLayer.eachLayer(l => l.bringToFront?.());
-    }
+  }
+
+  function closeLayerTooltips(layerGroup) {
+    layerGroup.eachLayer((l) => {
+      if (typeof l.closeTooltip === 'function') l.closeTooltip();
+    });
   }
 
   function updateUserPosMarker() {
@@ -739,6 +740,7 @@
 
   async function refreshPnLayer(forceRefresh = false) {
     const seq = ++pnRequestSeq;
+    closeLayerTooltips(pnLayer);
     pnLayer.clearLayers();
     syncLayerStacking();
     const btn = document.getElementById('togglePnBtn');
@@ -780,11 +782,12 @@
       });
       if (seq !== pnRequestSeq || !state.pnVisible) return;
 
+      const renderer = L.canvas({ pane: 'pnPane', padding: 0.25 });
       const drawn = items.slice(0, 1200);
       drawn.forEach((pn) => {
         const marker = L.circleMarker([pn.lat, pn.lng], {
           pane: 'pnPane',
-          renderer: pnCanvasRenderer,
+          renderer,
           interactive: true,
           radius,
           color: '#fef08a',
@@ -813,7 +816,9 @@
           offset: [0, -6],
           opacity: 0.92
         });
-        marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); marker.openPopup(); });
+        marker.on('mouseover', () => marker.openTooltip());
+        marker.on('mouseout', () => marker.closeTooltip());
+        marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); marker.closeTooltip(); marker.openPopup(); });
       });
 
       syncLayerStacking();
@@ -834,6 +839,7 @@
 
   async function refreshPsLayer(forceRefresh = false) {
     const seq = ++psRequestSeq;
+    closeLayerTooltips(psLayer);
     psLayer.clearLayers();
     syncLayerStacking();
     const btn = document.getElementById('togglePsBtn');
@@ -875,11 +881,12 @@
       });
       if (seq !== psRequestSeq || !state.psVisible) return;
 
+      const renderer = L.canvas({ pane: 'psPane', padding: 0.25 });
       const drawn = items.slice(0, 1000);
       drawn.forEach((ps) => {
         const marker = L.circleMarker([ps.lat, ps.lng], {
           pane: 'psPane',
-          renderer: psCanvasRenderer,
+          renderer,
           interactive: true,
           radius,
           color: '#c7d2fe',
@@ -906,7 +913,9 @@
           offset: [0, -6],
           opacity: 0.92
         });
-        marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); marker.openPopup(); });
+        marker.on('mouseover', () => marker.openTooltip());
+        marker.on('mouseout', () => marker.closeTooltip());
+        marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); marker.closeTooltip(); marker.openPopup(); });
       });
 
       syncLayerStacking();
