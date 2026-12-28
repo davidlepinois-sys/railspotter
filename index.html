@@ -110,9 +110,10 @@
         <i class="fa-solid fa-route text-amber-400"></i>
         <span class="hidden sm:inline">OpenRailwayMap</span>
       </button>
-      <button id="togglePnBtn" type="button" class="px-2 py-1.5 rounded-lg border theme-card text-[11px] font-medium flex items-center gap-1" title="Passages à niveau (PN)">
+      <button id="togglePnBtn" type="button" class="px-2 py-1.5 rounded-lg border theme-card text-[11px] font-medium flex items-center gap-1" title="Passages à Niveau (par emprise selon le zoom)">
         <i class="fa-solid fa-road-barrier text-amber-400"></i>
         <span class="hidden sm:inline">PN</span>
+        <span id="pnStatusBadge" class="hidden text-[10px] font-mono text-amber-300"></span>
       </button>
       <button id="locateBtn" type="button" class="px-2 py-1.5 rounded-lg border theme-card text-[11px] font-medium" title="Me géolocaliser">
         <i class="fa-solid fa-location-crosshairs text-sky-400"></i>
@@ -402,9 +403,9 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script type="module">
     import { requestUserLocation, computePassageEta } from './railspotter-eta.js';
-    import { loadPnAroundUser } from './railspotter-pn.js';
+    import { loadPnAroundUser, loadPnInBounds } from './railspotter-pn.js';
     window.RailSpotterEta = { requestUserLocation, computePassageEta };
-    window.RailSpotterPn = { loadPnAroundUser };
+    window.RailSpotterPn = { loadPnAroundUser, loadPnInBounds };
   </script>
   <script>
     (function () {
@@ -574,7 +575,10 @@
       const trainLayer = L.layerGroup().addTo(map);
       const stationLayer = L.layerGroup().addTo(map);
       const spotLayer = L.layerGroup().addTo(map);
+      const pnCanvasRenderer = L.canvas({ padding: 0.25 });
       const pnLayer = L.layerGroup().addTo(map);
+      let pnRequestSeq = 0;
+      let pnMoveTimer = null;
       let trainRadiusCircle = null;
       let userPosMarker = null;
 
@@ -963,15 +967,8 @@
 
       document.getElementById('radiusSelect').addEventListener('change', (e) => {
         state.trainRadiusKm = Number(e.target.value);
-        window.RailSpotterBridge = {
-        getMap: () => map,
-        getState: () => state,
-        renderSpots: () => renderSpots(),
-        refreshPnLayer: (force) => refreshPnLayer(force)
-      };
-
-      updateUserPosMarker();
-      updateTrainCircle(); renderTrains();
+        updateTrainCircle();
+        renderTrains();
         if (state.trainRadiusKm >= 900) map.setView([46.8, 2.5], 6);
       });
       document.getElementById('stationRadiusSelect').addEventListener('change', (e) => {
@@ -1021,47 +1018,90 @@
         if (state.railVisible) { openRailway.addTo(map); openRailway.bringToFront(); } else map.removeLayer(openRailway);
       });
 
+      function setPnBadge(text, visible = true) {
+        const badge = document.getElementById('pnStatusBadge');
+        if (!badge) return;
+        badge.textContent = text || '';
+        badge.classList.toggle('hidden', !visible || !text);
+      }
+
       async function refreshPnLayer(forceRefresh = false) {
+        const seq = ++pnRequestSeq;
         pnLayer.clearLayers();
         const btn = document.getElementById('togglePnBtn');
         if (btn) {
           btn.classList.toggle('border-amber-500/60', state.pnVisible);
           btn.classList.toggle('bg-amber-500/15', state.pnVisible);
         }
-        if (!state.pnVisible) return;
+        if (!state.pnVisible) {
+          setPnBadge('', false);
+          return;
+        }
+
+        const zoom = map.getZoom();
+        const MIN_PN_ZOOM = 8;
+        if (zoom < MIN_PN_ZOOM) {
+          setPnBadge(`z≥${MIN_PN_ZOOM}`, true);
+          return;
+        }
+
         const pnApi = window.RailSpotterPn;
-        if (!pnApi?.loadPnAroundUser) return;
-        const [lat, lng] = state.userPos;
-        const radiusKm = Math.min(state.trainRadiusKm < 900 ? state.trainRadiusKm : 35, 60);
+        if (!pnApi?.loadPnInBounds) return;
+
+        const b = map.getBounds().pad(0.08);
+        const maxPages = zoom >= 12 ? 10 : (zoom >= 10 ? 6 : 4);
+        const radius = zoom >= 12 ? 5.5 : (zoom >= 10 ? 4.2 : 3.2);
+        setPnBadge('…', true);
+
         try {
-          const { items } = await pnApi.loadPnAroundUser({
-            lat,
-            lng,
-            radiusKm,
+          const { items, totalCount, truncated } = await pnApi.loadPnInBounds({
+            bounds: {
+              south: b.getSouth(),
+              west: b.getWest(),
+              north: b.getNorth(),
+              east: b.getEast()
+            },
             apikey: state.odsKey || '',
+            maxPages,
             forceRefresh
           });
-          items.forEach((pn) => {
-            const safeLabel = String(pn.libelle || 'PN').replace(/'/g, '').replace(/"/g, '');
+          if (seq !== pnRequestSeq || !state.pnVisible) return;
+
+          const drawn = items.slice(0, 1200);
+          drawn.forEach((pn) => {
             const marker = L.circleMarker([pn.lat, pn.lng], {
-              radius: 5,
+              renderer: pnCanvasRenderer,
+              radius,
               color: '#fef08a',
-              weight: 1.5,
+              weight: zoom >= 11 ? 1.4 : 1,
               fillColor: '#eab308',
               fillOpacity: 0.9
             }).addTo(pnLayer);
+            const displayLabel = String(pn.libelle || 'Passage à Niveau').replace(/^PN\b/i, 'Passage à Niveau');
+            const displayClass = (pn.classe && !/^PN$/i.test(pn.classe)) ? pn.classe : 'Passage à Niveau';
+            const spotLabel = displayLabel.replace(/'/g, '').replace(/"/g, '');
             marker.bindPopup(
-              `<strong>${pn.libelle}</strong> · ${pn.classe || 'PN'}<br>` +
+              `<strong>${displayLabel}</strong> · ${displayClass}<br>` +
               `${pn.commune}<br>` +
               `Ligne ${pn.codeLigne} · PK ${pn.pk} · ${pn.obstacle}<br>` +
-              `<button type="button" onclick="window.__rsCreateSpotFromPn(${pn.lat},${pn.lng},'${safeLabel}')" class="mt-1.5 px-2 py-1 rounded bg-amber-500 text-slate-950 text-[11px] font-semibold">Créer un spot ici</button>`
+              `<button type="button" onclick="window.__rsCreateSpotFromPn(${pn.lat},${pn.lng},'${spotLabel}')" class="mt-1.5 px-2 py-1 rounded bg-amber-500 text-slate-950 text-[11px] font-semibold">Créer un spot ici</button>`
             );
             marker.on('click', (ev) => { L.DomEvent.stopPropagation(ev); marker.openPopup(); });
           });
+
+          const suffix = (truncated || totalCount > drawn.length) ? '+' : '';
+          setPnBadge(`${drawn.length}${suffix}`, true);
         } catch (err) {
+          if (seq === pnRequestSeq) setPnBadge('err', true);
           console.warn('PN indisponible:', err);
         }
       }
+
+      map.on('moveend', () => {
+        if (!state.pnVisible) return;
+        clearTimeout(pnMoveTimer);
+        pnMoveTimer = setTimeout(() => refreshPnLayer(false), 220);
+      });
 
       window.__rsCreateSpotFromPn = (lat, lng, label) => {
         state.spots.unshift({
