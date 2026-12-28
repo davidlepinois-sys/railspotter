@@ -48,6 +48,82 @@ export async function fetchPnPage({
   return { totalCount, items };
 }
 
+function quantizeBounds(bounds) {
+  const step = 0.05; // ~5 km grid quantization for stable cache keys
+  const q = (v) => (Math.round(Number(v) / step) * step).toFixed(2);
+  return {
+    south: Number(bounds.south),
+    west: Number(bounds.west),
+    north: Number(bounds.north),
+    east: Number(bounds.east),
+    key: `${q(bounds.south)}_${q(bounds.west)}_${q(bounds.north)}_${q(bounds.east)}`
+  };
+}
+
+export async function loadPnInBounds({
+  bounds,
+  baseOrigin = 'https://data.sncf.com',
+  datasetId = DEFAULT_PN_DATASET,
+  apikey = '',
+  maxPages = 8,
+  forceRefresh = false
+} = {}) {
+  if (!bounds) return { items: [], totalCount: 0, truncated: false, source: 'empty' };
+  const qb = quantizeBounds(bounds);
+  const cacheKey = `railspotter_pn_bbox_${datasetId}_${qb.key}`;
+
+  if (!forceRefresh) {
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Date.now() - parsed.ts < PN_CACHE_TTL_MS && Array.isArray(parsed.items)) {
+          return {
+            items: parsed.items,
+            totalCount: parsed.totalCount ?? parsed.items.length,
+            truncated: Boolean(parsed.truncated),
+            source: 'cache'
+          };
+        }
+      }
+    } catch {}
+  }
+
+  const where =
+    `geo_point_2d.lat >= ${qb.south.toFixed(5)} AND geo_point_2d.lat <= ${qb.north.toFixed(5)} ` +
+    `AND geo_point_2d.lon >= ${qb.west.toFixed(5)} AND geo_point_2d.lon <= ${qb.east.toFixed(5)}`;
+
+  const all = [];
+  let totalCount = 0;
+  let truncated = false;
+
+  for (let page = 0; page < maxPages; page++) {
+    const { items, totalCount: tc } = await fetchPnPage({
+      baseOrigin,
+      datasetId,
+      apikey,
+      limit: 100,
+      offset: page * 100,
+      where
+    });
+    if (page === 0) totalCount = tc;
+    all.push(...items);
+    if (all.length >= totalCount || items.length < 100) break;
+    if (page === maxPages - 1 && all.length < totalCount) truncated = true;
+  }
+
+  try {
+    localStorage.setItem(cacheKey, JSON.stringify({
+      ts: Date.now(),
+      items: all,
+      totalCount,
+      truncated
+    }));
+  } catch {}
+
+  return { items: all, totalCount, truncated, source: 'ods' };
+}
+
 export async function loadPnAroundUser({
   lat,
   lng,
@@ -58,39 +134,19 @@ export async function loadPnAroundUser({
   maxPages = 3,
   forceRefresh = false
 } = {}) {
-  const cacheKey = `railspotter_pn_${datasetId}_${lat.toFixed(2)}_${lng.toFixed(2)}_${radiusKm}`;
-  if (!forceRefresh) {
-    try {
-      const raw = localStorage.getItem(cacheKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Date.now() - parsed.ts < PN_CACHE_TTL_MS && Array.isArray(parsed.items)) {
-          return { items: parsed.items, source: 'cache' };
-        }
-      }
-    } catch {}
-  }
-
-  const distMeters = Math.max(1000, Math.round(radiusKm * 1000));
-  const where = `within_distance(geo_point_2d, GEOM'POINT(${lng} ${lat})', ${distMeters}m)`;
-
-  const all = [];
-  for (let page = 0; page < maxPages; page++) {
-    const { items, totalCount } = await fetchPnPage({
-      baseOrigin,
-      datasetId,
-      apikey,
-      limit: 100,
-      offset: page * 100,
-      where
-    });
-    all.push(...items);
-    if (all.length >= totalCount || items.length < 100) break;
-  }
-
-  try {
-    localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), items: all }));
-  } catch {}
-
-  return { items: all, source: 'ods' };
+  const latDelta = radiusKm / 111.32;
+  const lngDelta = radiusKm / (111.32 * Math.max(Math.cos((lat * Math.PI) / 180), 0.2));
+  return loadPnInBounds({
+    bounds: {
+      south: lat - latDelta,
+      north: lat + latDelta,
+      west: lng - lngDelta,
+      east: lng + lngDelta
+    },
+    baseOrigin,
+    datasetId,
+    apikey,
+    maxPages,
+    forceRefresh
+  });
 }
