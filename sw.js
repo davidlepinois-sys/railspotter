@@ -10,9 +10,8 @@ const ASSETS_TO_CACHE = [
   './railspotter-pn.js',
   './railspotter-ps.js',
   './railspotter-vmax.js',
-  './icons/apple-touch-icon-180.png',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './mock-trains.json',
+  './uic-stations.json'
 ];
 
 self.addEventListener('install', (event) => {
