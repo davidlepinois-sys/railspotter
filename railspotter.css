@@ -81,3 +81,42 @@ html, body {
 .leaflet-popup-content-wrapper { background-color: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 0.75rem; }
 .leaflet-popup-tip { background-color: var(--bg-panel); }
 .map-spot-mode #map { cursor: crosshair !important; }
+
+
+.rs-alert {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-left-width: 4px;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  background: rgba(15, 23, 42, 0.35);
+}
+.rs-alert--high   { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.12); }
+.rs-alert--medium { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.12); }
+.rs-alert--info   { border-left-color: #38bdf8; background: rgba(56, 189, 248, 0.10); }
+.rs-alert--stale  { opacity: 0.72; }
+
+.rs-alert__head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.rs-alert__badge {
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.3rem;
+  background: rgba(0, 0, 0, 0.25);
+}
+.rs-alert__meta {
+  margin-left: auto;
+  font-size: 0.6rem;
+  opacity: 0.75;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.rs-alert__body {
+  margin-top: 0.25rem;
+  opacity: 0.9;
+}
