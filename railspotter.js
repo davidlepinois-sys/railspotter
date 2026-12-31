@@ -263,6 +263,10 @@
     if (!station) return;
     const typeFilter = document.getElementById('boardTypeFilter').value;
 
+    if (window.RailSpotterAlerts?.renderFor) {
+      window.RailSpotterAlerts.renderFor({ uic: station.code_uic }, 'rs-station-alerts-banner');
+    }
+
     const rows = state.trains
       .filter(t => typeFilter === 'ALL' || t.type === typeFilter)
       .filter(t => t.route.some(st => st[2] === station.libelle) || t.nextStop === station.libelle)
@@ -595,6 +599,11 @@
     const delayEl = document.getElementById('detailDelay');
     delayEl.textContent = t.delayMin > 0 ? `+${t.delayMin} min` : "À l'heure";
     delayEl.className = `font-bold ${t.delayMin > 0 ? 'text-amber-400' : 'text-emerald-400'}`;
+
+    const commercialNumber = String(t.name || '').match(/\d+$/)?.[0] || null;
+    if (window.RailSpotterAlerts?.renderFor) {
+      window.RailSpotterAlerts.renderFor({ commercialNumber }, 'rs-alerts-banner');
+    }
 
     const vmaxMatch = window.RailSpotterVmax?.findNearestVmax(lastVmaxItems, t.lat, t.lng, t.codeLigne);
     const vmaxEl = document.getElementById('detailLineVmax');
@@ -1133,6 +1142,9 @@
     updateTrainCircle();
     renderSpots();
     renderTrains();
+    if (window.RailSpotterAlerts?.init) {
+      window.RailSpotterAlerts.init().catch(() => {});
+    }
     loadOdsStations(false);
     refreshVmaxLayer(false);
     startRadarLoop();
