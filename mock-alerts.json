@@ -1,0 +1,40 @@
+{
+  "alerts": [
+    {
+      "alert_id": "sncf:sx:demo_20261231_001",
+      "source": "SIRI_SX_LITE",
+      "severity": "HIGH",
+      "effect": "NO_SERVICE",
+      "commercial_numbers": [
+        "839102"
+      ],
+      "affected_uics": [
+        "87171009",
+        "87171007"
+      ],
+      "title": "Travaux entre Châlons-en-Champagne et Reims",
+      "message": "Interruption temporaire des circulations TER pour maintenance des voies (donnée de démonstration hors ligne).",
+      "valid_from": "2026-01-01T00:00:00+01:00",
+      "valid_until": "2027-12-31T23:59:59+01:00",
+      "updated_at": "2026-12-31T09:58:00+01:00"
+    },
+    {
+      "alert_id": "sncf:sa:demo_20261231_002",
+      "source": "GTFS_RT_SA",
+      "severity": "MEDIUM",
+      "effect": "SIGNIFICANT_DELAYS",
+      "commercial_numbers": [
+        "2314",
+        "5128"
+      ],
+      "affected_uics": [
+        "87113001"
+      ],
+      "title": "Ralentissements à l'approche de Paris-Est",
+      "message": "Conditions d'exploitation dégradées : prévoir 5 à 15 min de retard à l'arrivée (donnée de démonstration).",
+      "valid_from": "2026-01-01T00:00:00+01:00",
+      "valid_until": "2027-12-31T23:59:59+01:00",
+      "updated_at": "2026-12-31T10:00:00+01:00"
+    }
+  ]
+}
