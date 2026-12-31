@@ -209,7 +209,10 @@
               <span id="detailTypeBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase text-white bg-pink-600">TGV</span>
               <h2 id="detailTitle" class="font-bold text-sm leading-tight">TGV INOUI 2314</h2>
             </div>
-            <p id="detailRoute" class="text-[11px] theme-muted mt-0.5">Strasbourg → Paris-Est</p>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <p id="detailRoute" class="text-[11px] theme-muted">Strasbourg → Paris-Est</p>
+              <span id="detailRoutePartialBadge" class="hidden px-1.5 py-0.2 rounded text-[9px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40">flux partiel</span>
+            </div>
           </div>
           <button id="closeDetailBtn" type="button" class="p-1.5 rounded-lg hover:bg-slate-500/20"><i class="fa-solid fa-xmark"></i></button>
         </div>
@@ -244,7 +247,9 @@
           </div>
 
           <div class="p-2.5 rounded-lg border theme-card space-y-1 text-[11px]">
+            <div class="flex justify-between"><span class="theme-muted">Ligne :</span><strong id="detailLineCode" class="font-mono">--</strong></div>
             <div class="flex justify-between"><span class="theme-muted">Vmax ligne :</span><strong id="detailLineVmax" class="font-mono text-emerald-400">--</strong></div>
+            <div class="flex justify-between"><span class="theme-muted">N° voie / quai :</span><strong id="detailTrack" class="font-mono theme-muted">--</strong></div>
             <div class="flex justify-between"><span class="theme-muted">Prochain arrêt :</span><strong id="detailNextStop">--</strong></div>
             <div class="flex justify-between"><span class="theme-muted">Passage estimé :</span><span id="detailEta" class="font-mono text-amber-400">--:--</span></div>
             <div class="flex justify-between"><span class="theme-muted">Passage devant moi :</span><span id="detailPassageEta" class="font-mono text-sky-400">--</span></div>
