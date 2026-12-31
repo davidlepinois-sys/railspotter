@@ -226,6 +226,8 @@
             </div>
           </div>
 
+          <div id="rs-alerts-banner" hidden class="space-y-1.5"></div>
+
           <div class="grid grid-cols-3 gap-1.5 text-center">
             <div class="p-2 rounded-lg border theme-card">
               <div class="text-[10px] theme-muted">Vitesse</div>
@@ -297,6 +299,8 @@
         </select>
         <span id="boardCountLabel" class="ml-auto theme-muted font-mono text-[11px]">0 train(s)</span>
       </div>
+
+      <div id="rs-station-alerts-banner" hidden class="px-3 pt-2 space-y-1.5 shrink-0"></div>
 
       <div class="overflow-auto flex-1">
         <table class="w-full text-xs text-left border-collapse">
@@ -370,6 +374,7 @@
     window.RailSpotterPs = { loadPsInBounds };
     window.dispatchEvent(new Event('railspotter:modules-ready'));
   </script>
+  <script src="./railspotter-alerts.js" defer></script>
   <script src="./railspotter.js"></script>
 </body>
 </html>
