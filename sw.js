@@ -1,4 +1,4 @@
-const CACHE_NAME = 'railspotter-v1.3';
+const CACHE_NAME = 'railspotter-v1.4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -6,11 +6,13 @@ const ASSETS_TO_CACHE = [
   './icon.svg',
   './railspotter.css',
   './railspotter.js',
+  './railspotter-alerts.js',
   './railspotter-eta.js',
   './railspotter-pn.js',
   './railspotter-ps.js',
   './railspotter-vmax.js',
   './mock-trains.json',
+  './mock-alerts.json',
   './uic-stations.json'
 ];
 
