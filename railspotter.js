@@ -103,6 +103,32 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   };
 
+  function formatPassageLabel(passage, dist) {
+    const isNearby = Number.isFinite(dist) && dist <= 40;
+    const isApproaching = passage.trend === 'approaching' || dist <= 3;
+    const hasCorridor =
+      passage.corridorDistKm == null ? isNearby : passage.corridorDistKm <= 20;
+
+    if (passage.willPass === false) {
+      return `Déjà passé (${dist.toFixed(1)} km)`;
+    }
+    if (!hasCorridor) {
+      return 'Hors axe de spot';
+    }
+    if (!isApproaching && dist > 3) {
+      return passage.trend === 'leaving'
+        ? `S'éloigne (${dist.toFixed(1)} km)`
+        : `Trajet non confirmé (${dist.toFixed(1)} km)`;
+    }
+    const arrow = passage.trend === 'approaching' ? '↗' : '•';
+    const trackDistTxt = Number.isFinite(passage.trackDistKm)
+      ? ` · ${passage.trackDistKm.toFixed(1)} km voie`
+      : '';
+    return passage.etaMin === 0
+      ? `Imminent${trackDistTxt}`
+      : `~${passage.etaMin} min · ${passage.etaClock} ${arrow}${trackDistTxt}`;
+  }
+
   function getCarbonDataset() {
     try {
       const imported = JSON.parse(localStorage.getItem('railspotter_carbon_json') || 'null');
@@ -358,8 +384,7 @@
     document.getElementById('trainList').innerHTML = items.length ? items.map(t => {
       const cfg = TRAIN_TYPES[t.type] || TRAIN_TYPES.IC;
       const p = computeTrainPassage(t);
-      const arrow = p.trend === 'approaching' ? '↗' : (p.trend === 'leaving' ? '↘' : '•');
-      const etaTxt = p.etaMin === 0 ? 'Imminent' : `~${p.etaMin} min (${p.etaClock}) ${arrow}`;
+      const etaTxt = formatPassageLabel(p, t.dist);
       const isSelected = state.selectedTrainId === t.id;
       const cardCls = isSelected
         ? 'border-sky-400 bg-sky-500/15 ring-1 ring-sky-400/70'
@@ -659,12 +684,11 @@
       : (passage?.etaClock || '--:--');
     document.getElementById('detailEta').textContent = etaClock;
 
-    const arrow = passage.trend === 'approaching' ? '↗' : (passage.trend === 'leaving' ? '↘' : '•');
-    const trackDistTxt = Number.isFinite(passage.trackDistKm) ? ` · ${passage.trackDistKm.toFixed(1)} km voie` : '';
-    document.getElementById('detailPassageEta').textContent =
-      passage.etaMin === 0
-        ? `Imminent${trackDistTxt}`
-        : `~${passage.etaMin} min · ${passage.etaClock} ${arrow}${trackDistTxt}`;
+    const passageEl = document.getElementById('detailPassageEta');
+    if (passageEl) {
+      passageEl.textContent = formatPassageLabel(passage, dist);
+    }
+
     document.getElementById('detailCoords').textContent = `${t.lat.toFixed(4)}, ${t.lng.toFixed(4)}`;
     document.getElementById('openGmapsBtn').href = `https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lng}`;
 
