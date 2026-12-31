@@ -6,6 +6,7 @@
   const FALLBACK_STATIONS = [
     { code_uic: '87113001', libelle: 'Paris-Est', commune: 'PARIS', voyageurs: true, fret: false, lat: 48.8768, lon: 2.3592 },
     { code_uic: '87171007', libelle: 'Reims', commune: 'REIMS', voyageurs: true, fret: true, lat: 49.2591, lon: 4.0247 },
+    { code_uic: '87171926', libelle: 'Champagne-Ardenne TGV', commune: 'BEZANNES', voyageurs: true, fret: false, lat: 49.2116, lon: 4.1567 },
     { code_uic: '87171009', libelle: 'Châlons-en-Champagne', commune: 'CHALONS', voyageurs: true, fret: true, lat: 48.9554, lon: 4.3489 },
     { code_uic: '87212027', libelle: 'Strasbourg', commune: 'STRASBOURG', voyageurs: true, fret: true, lat: 48.5849, lon: 7.7345 },
     { code_uic: '87140004', libelle: 'Nancy-Ville', commune: 'NANCY', voyageurs: true, fret: true, lat: 48.6899, lon: 6.1743 },
@@ -271,8 +272,8 @@
       .filter(t => typeFilter === 'ALL' || t.type === typeFilter)
       .filter(t => t.route.some(st => st[2] === station.libelle) || t.nextStop === station.libelle)
       .map(t => {
-        const origin = t.route[0][2];
-        const dest = t.route[t.route.length - 1][2];
+        const origin = t.originLabel || t.route[0][2];
+        const dest = t.destLabel || t.route[t.route.length - 1][2];
         const isArr = dest === station.libelle;
         const isDep = origin === station.libelle;
         const sens = isArr ? '←' : (isDep ? '→' : '⇄');
@@ -584,14 +585,34 @@
     renderTrains();
     setSidebar(false);
     const cfg = TRAIN_TYPES[t.type] || TRAIN_TYPES.IC;
-    const dist = haversineKm(state.userPos[0], state.userPos[1], t.lat, t.lng);
-    const eta = new Date(Date.now() + Math.max(2, Math.round(dist / 2.2) + t.delayMin) * 60000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const passage = computeTrainPassage(t);
+    const dist = Number.isFinite(passage?.directDistKm)
+      ? passage.directDistKm
+      : haversineKm(state.userPos[0], state.userPos[1], t.lat, t.lng);
+
+    const orig = String(t.originLabel || t.route?.[0]?.[2] || '').trim();
+    const dest = String(t.destLabel || t.route?.[t.route.length - 1]?.[2] || '').trim();
+    const routeEl = document.getElementById('detailRoute');
+    const partialBadge = document.getElementById('detailRoutePartialBadge');
+    let isPartial = Boolean(t.isPartialRoute);
+    if (orig && dest && orig !== dest) {
+      routeEl.textContent = `${orig} → ${dest}`;
+    } else if (dest) {
+      routeEl.textContent = `Terminus : ${dest}`;
+      isPartial = true;
+    } else if (orig) {
+      routeEl.textContent = `Départ : ${orig}`;
+      isPartial = true;
+    } else {
+      routeEl.textContent = 'Trajet non communiqué';
+      isPartial = true;
+    }
+    partialBadge?.classList.toggle('hidden', !isPartial);
 
     document.getElementById('trainDetailCard').classList.remove('hidden');
     document.getElementById('detailTypeBadge').textContent = cfg.label;
     document.getElementById('detailTypeBadge').style.backgroundColor = cfg.color;
     document.getElementById('detailTitle').textContent = t.name;
-    document.getElementById('detailRoute').textContent = `${t.route[0][2]} → ${t.route[t.route.length - 1][2]}`;
     document.getElementById('detailLocoModel').textContent = t.locoModel;
     document.getElementById('detailOperator').textContent = t.operator;
     document.getElementById('detailSpeed').textContent = `${t.speedKmh} km/h`;
@@ -606,6 +627,10 @@
     }
 
     const vmaxMatch = window.RailSpotterVmax?.findNearestVmax(lastVmaxItems, t.lat, t.lng, t.codeLigne);
+    const lineCode = vmaxMatch?.codeLigne || t.codeLigne || '';
+    const lineEl = document.getElementById('detailLineCode');
+    if (lineEl) lineEl.textContent = lineCode ? `L.${lineCode}` : 'N/C';
+
     const vmaxEl = document.getElementById('detailLineVmax');
     if (vmaxEl) {
       const st = window.RailSpotterVmax?.getVmaxStyle(vmaxMatch?.vmaxKmh);
@@ -615,18 +640,37 @@
         : 'N/C (zoom ≥ 9)';
     }
 
+    const trackEl = document.getElementById('detailTrack');
+    if (trackEl) {
+      if (t.track) {
+        const tag = t.trackConfirmed ? 'confirmée' : 'indicative';
+        trackEl.textContent = `Voie ${t.track} (${tag})`;
+        trackEl.className = `font-mono ${t.trackConfirmed ? 'text-emerald-400' : 'text-amber-300'}`;
+      } else {
+        trackEl.textContent = 'N/C (flux)';
+        trackEl.className = 'font-mono theme-muted';
+      }
+    }
+
     document.getElementById('detailNextStop').textContent = t.nextStop;
-    document.getElementById('detailEta').textContent = eta;
-    const passage = computeTrainPassage(t);
+
+    const etaClock = (Number.isFinite(t.etaNextStopSec) && t.etaNextStopSec >= 0 && t.etaNextStopSec < 7200)
+      ? new Date(Date.now() + t.etaNextStopSec * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+      : (passage?.etaClock || '--:--');
+    document.getElementById('detailEta').textContent = etaClock;
+
     const arrow = passage.trend === 'approaching' ? '↗' : (passage.trend === 'leaving' ? '↘' : '•');
+    const trackDistTxt = Number.isFinite(passage.trackDistKm) ? ` · ${passage.trackDistKm.toFixed(1)} km voie` : '';
     document.getElementById('detailPassageEta').textContent =
-      passage.etaMin === 0 ? `Imminent (${passage.trackDistKm} km)` : `~${passage.etaMin} min · ${passage.etaClock} ${arrow}`;
+      passage.etaMin === 0
+        ? `Imminent${trackDistTxt}`
+        : `~${passage.etaMin} min · ${passage.etaClock} ${arrow}${trackDistTxt}`;
     document.getElementById('detailCoords').textContent = `${t.lat.toFixed(4)}, ${t.lng.toFixed(4)}`;
     document.getElementById('openGmapsBtn').href = `https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lng}`;
 
     const carbonBox = document.getElementById('detailCarbonBox');
     const carbonGrid = document.getElementById('carbonModesGrid');
-    const match = findCarbonMatch(t.route[0][2], t.route[t.route.length - 1][2]);
+    const match = findCarbonMatch(orig, dest);
     if (match) {
       carbonBox.classList.remove('hidden');
       document.getElementById('carbonDistRail').textContent =
@@ -1076,10 +1120,14 @@
         const prev = state.trains.find(t => t.id === item.id);
         const lat = Number(item.lat);
         const lng = Number(item.lng);
-        const route = prev?.route || [
-          [lat, lng, item.nextStop || 'Origine'],
-          [lat, lng, item.nextStop || 'Destination']
-        ];
+        const originLabel = String(item.origin || item.originName || item.routeOrigin || '').trim();
+        const destLabel = String(item.destination || item.destName || item.routeDestination || item.nextStop || '').trim();
+        const route = prev?.route && prev.route.length >= 2
+          ? prev.route
+          : [
+              [lat, lng, originLabel || (destLabel ? `Mission vers ${destLabel}` : 'Origine NC')],
+              [lat, lng, destLabel || 'Destination NC']
+            ];
         return {
           id: item.id || `live-${i}`,
           name: item.name || `Train ${i + 1}`,
@@ -1087,6 +1135,12 @@
           operator: item.operator || 'Flux Live',
           locoModel: item.locoModel || 'Matériel inconnu',
           codeLigne: item.codeLigne ? String(item.codeLigne) : (prev?.codeLigne || ''),
+          track: item.track || item.platform || item.voie || prev?.track || '',
+          trackConfirmed: Boolean(item.trackConfirmed ?? item.platformConfirmed ?? false),
+          etaNextStopSec: Number.isFinite(item.etaNextStopSec) ? item.etaNextStopSec : null,
+          originLabel,
+          destLabel,
+          isPartialRoute: Boolean(item.isPartialRoute),
           wikiQuery: item.wikiQuery || item.locoModel || 'Train',
           wikiFallbackQuery: item.wikiFallbackQuery || '',
           segmentFrom: item.segmentFrom || null,
